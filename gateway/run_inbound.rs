@@ -435,3 +435,10 @@ crate::native::inputs::fields! {
         base_url || "",
     }
 }
+
+crate::native::inputs::required! {
+    Rk {
+        provider,
+        requested_provider,
+    }
+}

@@ -89,3 +89,9 @@ crate::native::inputs::fields! {
 }
 
 pub const STATUS_TTL_S: f64 = 1.0;
+
+crate::native::inputs::required! {
+    Status {
+        pressure,
+    }
+}

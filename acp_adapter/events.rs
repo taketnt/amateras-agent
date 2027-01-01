@@ -50,3 +50,9 @@ crate::native::inputs::fields! {
         status || "pending",
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        todos,
+    }
+}

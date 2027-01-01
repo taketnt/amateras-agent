@@ -128,3 +128,10 @@ pub fn chat<H: TurnHost>(host: &mut H, request: Conversation) -> Result<String, 
         .unwrap_or_default()
         .to_owned())
 }
+
+crate::native::inputs::required! {
+    TaskContext {
+        platform,
+        session_id,
+    }
+}

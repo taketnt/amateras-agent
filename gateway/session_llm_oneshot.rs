@@ -168,3 +168,10 @@ crate::native::inputs::fields! {
         variables || {},
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        profile,
+        temperature,
+    }
+}

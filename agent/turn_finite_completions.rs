@@ -100,3 +100,9 @@ crate::native::inputs::fields! {
         type_field ["type"] => "completion",
     }
 }
+
+crate::native::inputs::required! {
+    Waited {
+        timed_out,
+    }
+}

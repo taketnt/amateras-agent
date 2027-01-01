@@ -267,3 +267,11 @@ crate::native::inputs::fields! {
         replace,
     }
 }
+
+crate::native::inputs::required! {
+    Parts {
+        context,
+        stable,
+        volatile,
+    }
+}

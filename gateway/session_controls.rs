@@ -365,3 +365,44 @@ crate::native::inputs::fields! {
         source,
     }
 }
+
+crate::native::inputs::required! {
+    Frame {
+        seq,
+    }
+    Identity {
+        capabilities,
+    }
+    Params {
+        admission_id,
+        answer,
+        attachments,
+        choice,
+        editor,
+        execution_generation,
+        include,
+        latest,
+        prompt_id,
+        request_id,
+        session_id,
+        source,
+        subscription_id,
+        title,
+    }
+    Receipt {
+        session_id,
+    }
+    Replay {
+        events,
+        replay_epoch,
+        snapshot_required,
+    }
+    Row {
+        generation,
+        row_id,
+        started_at,
+    }
+    Saved {
+        result,
+    }
+}

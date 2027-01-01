@@ -188,3 +188,12 @@ crate::native::inputs::fields! {
         agent || {},
     }
 }
+
+crate::native::inputs::required! {
+    Config {
+        mcp_servers,
+    }
+    Live {
+        mcp_servers,
+    }
+}

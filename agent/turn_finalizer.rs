@@ -469,3 +469,13 @@ crate::native::inputs::fields! {
         final_response,
     }
 }
+
+crate::native::inputs::required! {
+    Msg {
+        reasoning,
+    }
+    Result {
+        messages,
+        tools_may_have_run,
+    }
+}

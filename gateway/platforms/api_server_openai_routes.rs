@@ -812,7 +812,12 @@ impl CompletionRequest {
         let mut prepared =
             super::api_server_response_admissions::prepare_context(&context, &rows, None, "")
                 .map_err(|_| invalid)?;
-        let input = prepared["user_message"].as_str().ok_or(invalid)?.to_owned();
+        let input = required_inputs::Context(&prepared)
+            .user_message()
+            .map_err(|_| invalid)?
+            .as_str()
+            .ok_or(invalid)?
+            .to_owned();
         let mut history = prepared["conversation_history"]
             .as_array_mut()
             .map(std::mem::take)
@@ -1016,5 +1021,65 @@ crate::native::inputs::fields! {
     }
     Route {
         model,
+    }
+}
+
+crate::native::inputs::required! {
+    Context {
+        conversation_history,
+        instructions,
+        run_agent,
+        run_kwargs,
+        session_id,
+        user_message,
+    }
+    Data {
+        item,
+        output_index,
+    }
+    Entry {
+        content,
+        role,
+    }
+    ErrBody {
+        error,
+    }
+    Item {
+        id,
+    }
+    Msg {
+        tool_calls,
+    }
+    NotFound {
+        error,
+    }
+    OutputItem {
+        id,
+    }
+    Pending {
+        call_id,
+        item_id,
+    }
+    Replay {
+        response,
+    }
+    ResponseData {
+        choices,
+        output,
+        status,
+    }
+    Result {
+        error,
+    }
+    Route {
+        model,
+    }
+    Rs {
+        item,
+        output_index,
+        parts,
+    }
+    Stored {
+        response,
     }
 }

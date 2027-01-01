@@ -135,6 +135,16 @@ impl Notepad {
     }
 }
 
+crate::native::inputs::required! {
+    Note {
+        key,
+        value,
+    }
+    Row {
+        value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

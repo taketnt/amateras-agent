@@ -101,6 +101,12 @@ crate::native::inputs::fields! {
 
 pub const HEADLESS_PROBE_TIMEOUT_S: f64 = 5.0;
 
+crate::native::inputs::required! {
+    Job {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

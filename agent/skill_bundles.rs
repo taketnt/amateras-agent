@@ -312,6 +312,14 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Info {
+        name,
+        skills,
+        slug,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

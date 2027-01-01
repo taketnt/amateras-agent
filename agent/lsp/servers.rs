@@ -861,3 +861,12 @@ crate::native::inputs::fields! {
         language_id || "",
     }
 }
+
+crate::native::inputs::required! {
+    Init {
+        bundle_path ["bundlePath"],
+    }
+    InitOverrides {
+        powershell,
+    }
+}

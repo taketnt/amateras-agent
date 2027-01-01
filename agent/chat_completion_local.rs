@@ -126,3 +126,12 @@ crate::native::inputs::fields! {
         base_url => "",
     }
 }
+
+crate::native::inputs::required! {
+    Prefill {
+        processed,
+    }
+    Progress {
+        percent,
+    }
+}

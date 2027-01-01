@@ -474,6 +474,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Fn {
+        arguments,
+    }
+    Prepared {
+        messages,
+    }
+    Result {
+        messages,
+    }
+    Tc {
+        function,
+    }
+}
+
 #[cfg(test)]
 mod continuation_loop_tests {
     use super::*;

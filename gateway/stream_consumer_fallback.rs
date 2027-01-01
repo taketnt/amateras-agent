@@ -100,3 +100,12 @@ crate::native::inputs::fields! {
         unattempted_chunks,
     }
 }
+
+crate::native::inputs::required! {
+    Raw {
+        delivery_uncertain,
+    }
+    RawResponse {
+        delivery_uncertain,
+    }
+}

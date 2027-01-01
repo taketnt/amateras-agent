@@ -503,6 +503,27 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    CTc {
+        id,
+    }
+    Msg {
+        reasoning_details,
+        tool_call_id,
+    }
+    Params {
+        endpoint_reasoning,
+        extra_body_additions,
+        provider_preferences,
+        request_overrides,
+        temperature,
+        timeout,
+    }
+    Tc {
+        extra_content,
+    }
+}
+
 #[cfg(test)]
 mod cache_scope_tests {
     use super::*;

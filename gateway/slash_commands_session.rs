@@ -272,3 +272,25 @@ crate::native::inputs::fields! {
         title,
     }
 }
+
+crate::native::inputs::required! {
+    Report {
+        lines,
+    }
+    Result {
+        rewound_count,
+        target_text,
+        turns_undone,
+    }
+    RewindResult {
+        target_text,
+    }
+    Row {
+        data_use,
+        tool_calls,
+    }
+    Summary {
+        headline,
+        note,
+    }
+}

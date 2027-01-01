@@ -218,3 +218,12 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        request_id,
+    }
+    Record {
+        prompt_id,
+    }
+}

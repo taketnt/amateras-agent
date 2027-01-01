@@ -227,3 +227,12 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::required! {
+    Data {
+        origin,
+    }
+    EntryData {
+        session_id,
+    }
+}

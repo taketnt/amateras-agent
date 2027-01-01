@@ -353,6 +353,13 @@ pub const MAX_VERIFY_COMMANDS: usize = 8;
 pub const MAX_FACT_FILE_BYTES: usize = 256 * 1024;
 pub const GIT_TIMEOUT: f64 = 2.5;
 
+crate::native::inputs::required! {
+    Branch {
+        ahead,
+        upstream,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

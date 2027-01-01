@@ -210,3 +210,9 @@ crate::native::inputs::fields! {
         name,
     }
 }
+
+crate::native::inputs::required! {
+    Holder {
+        screenshot_path,
+    }
+}

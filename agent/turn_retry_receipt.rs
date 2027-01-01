@@ -99,3 +99,14 @@ crate::native::inputs::fields! {
         interrupted,
     }
 }
+
+crate::native::inputs::required! {
+    Receipt {
+        attempts,
+        cause,
+        delivered_chars,
+        discarded_chars,
+        resolution,
+        waited_s,
+    }
+}

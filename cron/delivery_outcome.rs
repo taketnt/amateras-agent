@@ -342,6 +342,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Job {
+        id,
+    }
+    Row {
+        id,
+        status,
+    }
+    Target {
+        chat_id,
+        platform,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

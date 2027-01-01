@@ -109,3 +109,9 @@ crate::native::inputs::fields! {
         protected,
     }
 }
+
+crate::native::inputs::required! {
+    Jwk {
+        alg,
+    }
+}

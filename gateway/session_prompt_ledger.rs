@@ -315,3 +315,12 @@ json!({"kind":"clarify","prompt_id":r["prompt_id"],"execution_generation":r["exe
 }
 
 pub const CAS_ATTEMPTS: usize = 8;
+
+crate::native::inputs::required! {
+    Found {
+        deadline_at,
+        execution_generation,
+        prompt_id,
+        state,
+    }
+}

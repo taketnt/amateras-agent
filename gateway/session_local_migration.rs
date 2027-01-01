@@ -245,3 +245,14 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        model,
+        source,
+    }
+    Saved {
+        base_url,
+        provider,
+    }
+}

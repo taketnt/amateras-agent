@@ -487,3 +487,12 @@ crate::native::inputs::fields! {
         route_ttl_ceilings,
     }
 }
+
+crate::native::inputs::required! {
+    Part {
+        text,
+    }
+    Row {
+        pricing,
+    }
+}

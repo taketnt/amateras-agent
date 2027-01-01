@@ -259,6 +259,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Report {
+        lines,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

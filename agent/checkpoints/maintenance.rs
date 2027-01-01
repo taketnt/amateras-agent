@@ -499,6 +499,23 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Out {
+        legacy_archives,
+        projects,
+    }
+    Repo {
+        marker_unreadable,
+        path,
+        workdir,
+    }
+    Result {
+        bytes_freed,
+        deleted_orphan,
+        deleted_stale,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::pruning::tests::{MockGit, Tmp};

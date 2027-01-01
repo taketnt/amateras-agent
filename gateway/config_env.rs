@@ -181,3 +181,19 @@ crate::native::inputs::fields! {
         platforms,
     }
 }
+
+crate::native::inputs::required! {
+    Chat {
+        chat_id,
+    }
+    Extra {
+        relay_url,
+    }
+    Home {
+        chat_id,
+        thread_id,
+    }
+    Nested {
+        platforms,
+    }
+}

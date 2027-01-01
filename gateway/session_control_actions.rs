@@ -220,3 +220,20 @@ crate::native::inputs::fields! {
         goal_resume,
     }
 }
+
+crate::native::inputs::required! {
+    Args {
+        expected_title,
+        index_field ["index"],
+        text,
+    }
+    Params {
+        args,
+    }
+    Result {
+        goal_resume,
+    }
+    Snapshot {
+        revision,
+    }
+}

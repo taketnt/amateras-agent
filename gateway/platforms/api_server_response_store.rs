@@ -327,3 +327,9 @@ impl ResponseStore {
         self.len().map(|n| n == 0)
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        id,
+    }
+}

@@ -420,3 +420,14 @@ crate::native::inputs::fields! {
 pub const SYSTEMD_WATCHDOG_MAX_SECONDS: i64 = 2_147_483_647;
 pub const DEFAULT_STREAMING_EDIT_INTERVAL: f64 = 0.8;
 pub const DEFAULT_STREAMING_BUFFER_THRESHOLD: usize = 24;
+
+crate::native::inputs::required! {
+    Data {
+        chat_id,
+        platform,
+        sessions_dir,
+    }
+    Values {
+        idle_compact_after_seconds,
+    }
+}

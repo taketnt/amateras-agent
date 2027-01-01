@@ -1046,3 +1046,14 @@ crate::native::inputs::fields! {
         version,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        body,
+        compress_end,
+        compress_start,
+        identities,
+        session_id,
+        summary,
+    }
+}

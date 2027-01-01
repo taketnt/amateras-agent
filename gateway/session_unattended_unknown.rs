@@ -148,3 +148,16 @@ crate::native::inputs::fields! {
         request_id || "",
     }
 }
+
+crate::native::inputs::required! {
+    Hold {
+        admission_id,
+    }
+    Row {
+        admission_id,
+        generation,
+        owner_epoch,
+        payload,
+        target_session_id,
+    }
+}

@@ -317,3 +317,12 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    FinalMsg {
+        content,
+    }
+    Part {
+        text,
+    }
+}

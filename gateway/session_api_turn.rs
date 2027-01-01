@@ -555,3 +555,44 @@ crate::native::inputs::fields! {
         final_response || "",
     }
 }
+
+crate::native::inputs::required! {
+    Current {
+        adapter,
+        generation,
+        settings,
+        status,
+    }
+    Data {
+        history,
+        run_owner_scope,
+        settings,
+    }
+    Frame {
+        params,
+    }
+    Kwargs {
+        relay_metadata,
+        tool_progress_callback,
+        user_message,
+    }
+    Params {
+        type_field ["type"],
+    }
+    Payload {
+        api_turn_v1,
+        prompt_id,
+        text,
+    }
+    Prompt {
+        kind,
+    }
+    Row {
+        admission_id,
+        status,
+    }
+    Saved {
+        result,
+        usage,
+    }
+}

@@ -110,3 +110,12 @@ crate::native::inputs::fields! {
 }
 
 pub const MAX_OUTER_LOOP_ERRORS: usize = 8;
+
+crate::native::inputs::required! {
+    Msg {
+        tool_calls,
+    }
+    Tc {
+        id,
+    }
+}

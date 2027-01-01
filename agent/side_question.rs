@@ -93,3 +93,12 @@ crate::native::inputs::fields! {
         tool_calls,
     }
 }
+
+crate::native::inputs::required! {
+    Msg {
+        tool_calls,
+    }
+    Result {
+        error,
+    }
+}

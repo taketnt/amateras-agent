@@ -295,3 +295,9 @@ crate::native::inputs::fields! {
         ambiguous,
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        error,
+    }
+}

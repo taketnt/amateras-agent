@@ -327,3 +327,17 @@ crate::native::inputs::fields! {
         user_name => "",
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        hash,
+        salt,
+    }
+    MatchedEntry {
+        user_id,
+    }
+    Result {
+        user_id,
+        user_name,
+    }
+}

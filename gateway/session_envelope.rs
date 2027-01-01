@@ -376,3 +376,21 @@ crate::native::inputs::fields! {
         message_type => "text",
     }
 }
+
+crate::native::inputs::required! {
+    Envelope {
+        automation,
+        event,
+        provenance,
+        route,
+        source,
+        timestamp,
+    }
+    Legacy {
+        native_text_v1,
+    }
+    Payload {
+        native_text_v1,
+        text,
+    }
+}

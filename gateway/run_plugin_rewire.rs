@@ -203,3 +203,10 @@ crate::native::inputs::fields! {
         pending,
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        added,
+        removed,
+    }
+}

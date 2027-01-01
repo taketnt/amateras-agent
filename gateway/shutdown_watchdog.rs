@@ -101,3 +101,9 @@ pub const FIRE_FORENSICS_BUDGET_S: f64 = 5.0;
 pub const FIRE_SAMPLE_BUDGET_S: f64 = 2.0;
 pub const DECISION_LOCK_S: f64 = 0.1;
 pub const LOG_DRAIN_S: f64 = 1.0;
+
+crate::native::inputs::required! {
+    Out {
+        snapshot,
+    }
+}

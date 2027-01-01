@@ -260,3 +260,9 @@ pub fn kill_process_tree<P: ProcessTree>(ops: &P, root: &P::Handle, signal: Opti
 
 pub const LOOP_BLOCKED_DUMP_GRACE_S: f64 = 5.0;
 pub const BOUNDED_SYNC_WAIT_SLICE_S: f64 = 0.2;
+
+crate::native::inputs::required! {
+    Box {
+        exc,
+    }
+}

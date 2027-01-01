@@ -216,3 +216,9 @@ crate::native::inputs::fields! {
         tasks => [],
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        error,
+    }
+}

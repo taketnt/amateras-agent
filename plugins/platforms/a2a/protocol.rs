@@ -516,3 +516,29 @@ crate::native::inputs::fields! {
         tenant => "",
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        owner,
+    }
+    Part {
+        raw,
+    }
+    Rec {
+        context_id,
+        created_at,
+        push_url,
+        state,
+        task_id,
+    }
+    Result {
+        message,
+        task,
+    }
+    Task {
+        status,
+    }
+    V03 {
+        file_with_uri ["fileWithUri"],
+    }
+}

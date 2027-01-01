@@ -286,3 +286,16 @@ crate::native::inputs::fields! {
 
 pub const TTL_S: usize = 30 * 60;
 pub const SAVE_WAIT_S: f64 = 10.0;
+
+crate::native::inputs::required! {
+    Rec {
+        expired_at,
+    }
+    Record {
+        allow_permanent,
+        home_key,
+        home_override,
+        proposal,
+        state,
+    }
+}

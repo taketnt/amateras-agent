@@ -64,3 +64,9 @@ crate::native::inputs::fields! {
         row_id,
     }
 }
+
+crate::native::inputs::required! {
+    Reply {
+        excerpt,
+    }
+}

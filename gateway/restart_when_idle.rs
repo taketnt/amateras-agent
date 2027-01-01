@@ -282,3 +282,16 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Evt {
+        parent_session_id,
+        session_key,
+    }
+    Record {
+        dispatched_at,
+        parent_session_id,
+        profile_home,
+        session_key,
+    }
+}

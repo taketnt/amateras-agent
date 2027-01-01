@@ -34,3 +34,9 @@ crate::native::inputs::fields! {
         function || {},
     }
 }
+
+crate::native::inputs::required! {
+    Tool {
+        function,
+    }
+}

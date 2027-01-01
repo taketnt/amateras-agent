@@ -258,3 +258,9 @@ crate::native::inputs::fields! {
         timeout,
     }
 }
+
+crate::native::inputs::required! {
+    Route {
+        label,
+    }
+}

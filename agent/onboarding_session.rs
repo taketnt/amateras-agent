@@ -115,3 +115,9 @@ crate::native::inputs::fields! {
         facts || {},
     }
 }
+
+crate::native::inputs::required! {
+    Record {
+        beats,
+    }
+}

@@ -881,3 +881,18 @@ crate::native::inputs::fields! {
         epoch,
     }
 }
+
+crate::native::inputs::required! {
+    Assignment {
+        parent,
+        session_id,
+    }
+    Result {
+        annotations,
+        count,
+        value,
+    }
+    Scope {
+        session_id,
+    }
+}

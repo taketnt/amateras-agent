@@ -55,3 +55,9 @@ crate::native::inputs::fields! {
         subagent_id,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        path,
+    }
+}

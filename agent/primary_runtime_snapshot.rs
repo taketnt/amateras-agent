@@ -64,3 +64,9 @@ impl RuntimeSnapshot {
             .map(String::as_str)
     }
 }
+
+crate::native::inputs::required! {
+    Owner {
+        name,
+    }
+}

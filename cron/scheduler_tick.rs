@@ -163,6 +163,12 @@ pub fn tick(runtime: &impl TickRuntime, options: TickOptions) -> Result<usize, T
 fn partition_recurring(due: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
     due.into_iter().partition(is_recurring)
 }
+crate::native::inputs::required! {
+    Job {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

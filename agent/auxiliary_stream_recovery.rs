@@ -49,3 +49,12 @@ crate::native::inputs::fields! {
         model,
     }
 }
+
+crate::native::inputs::required! {
+    Kw {
+        resolved_provider,
+    }
+    RetryKwargs {
+        main_runtime,
+    }
+}

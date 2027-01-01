@@ -250,3 +250,20 @@ crate::native::inputs::fields! {
         provider,
     }
 }
+
+crate::native::inputs::required! {
+    Construct {
+        fallback_model,
+    }
+    Frame {
+        policy,
+    }
+    Inputs {
+        ephemeral_system_prompt,
+        fallback_model,
+        prefill_messages,
+    }
+    Receipt {
+        session_id,
+    }
+}

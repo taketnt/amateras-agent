@@ -97,3 +97,9 @@ crate::hermes_cli::config::readers! {
         platforms,
     }
 }
+
+crate::native::inputs::required! {
+    YamlCfg {
+        gateway,
+    }
+}

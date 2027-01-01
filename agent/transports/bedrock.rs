@@ -126,3 +126,9 @@ crate::native::inputs::fields! {
         reasoning_details,
     }
 }
+
+crate::native::inputs::required! {
+    ProviderData {
+        reasoning_details,
+    }
+}

@@ -509,3 +509,18 @@ pub const MAX_STUCK_CALLS: usize = 4;
 pub const PROBE_INTERVAL_S: f64 = 60.0;
 pub const RECALL_SPILL_CHARS: usize = 10_000;
 pub const MAX_INFLIGHT_CALLS: usize = 16;
+
+crate::native::inputs::required! {
+    Kwargs {
+        previous_message,
+    }
+    ResultBox {
+        error,
+    }
+    Schema {
+        name,
+    }
+    SpillConfig {
+        max_chars,
+    }
+}

@@ -281,3 +281,11 @@ crate::native::inputs::fields! {
         effort || "",
     }
 }
+
+crate::native::inputs::required! {
+    Budget {
+        budget_seconds,
+        deadline_template,
+        instructions,
+    }
+}

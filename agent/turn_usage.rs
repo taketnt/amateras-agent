@@ -255,6 +255,19 @@ impl ResponseUsage {
     }
 }
 
+crate::native::inputs::required! {
+    AggSlot {
+        model,
+    }
+    UsageDict {
+        cache_read_tokens,
+        cache_write_tokens,
+        completion_tokens,
+        prompt_tokens,
+        total_tokens,
+    }
+}
+
 #[cfg(test)]
 mod response_ledger_tests {
     use super::*;

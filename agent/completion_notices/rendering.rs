@@ -998,6 +998,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Evt {
+        api_calls,
+        context,
+        error,
+        git_state_hint,
+        handoff_note,
+        last_known_status,
+        model,
+        output_cut,
+        stalled_after_quiet_seconds,
+        toolsets,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -252,3 +252,27 @@ crate::native::inputs::fields! {
         profile,
     }
 }
+
+crate::native::inputs::required! {
+    Catalog {
+        endpoint,
+    }
+    Claims {
+        expires_at,
+        target_install_id,
+        target_profile,
+    }
+    Invitation {
+        grant,
+        target_profile,
+    }
+    Link {
+        profile,
+    }
+    Params {
+        grant,
+    }
+    Room {
+        members,
+    }
+}

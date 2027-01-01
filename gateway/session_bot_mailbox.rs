@@ -249,3 +249,14 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::required! {
+    Current {
+        admission_id,
+    }
+    Record {
+        delivery_id,
+        session_id,
+        status,
+    }
+}

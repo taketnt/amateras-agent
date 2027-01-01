@@ -80,6 +80,12 @@ pub fn normalize_failure_deliver(value: &Value) -> Option<String> {
         _ => normalize_job_optional_text(value, false),
     }
 }
+crate::native::inputs::required! {
+    Job {
+        enabled_toolsets,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

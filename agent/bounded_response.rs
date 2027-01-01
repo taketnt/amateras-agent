@@ -49,3 +49,9 @@ pub fn read_streaming_error_body(
 }
 
 pub const DEFAULT_ERROR_BODY_TIMEOUT_S: f64 = 10.0;
+
+crate::native::inputs::required! {
+    State {
+        truncated,
+    }
+}

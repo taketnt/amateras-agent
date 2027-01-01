@@ -100,3 +100,20 @@ crate::native::inputs::fields! {
         repo_root => "",
     }
 }
+
+crate::native::inputs::required! {
+    Info {
+        branch,
+        path,
+        repo_root,
+    }
+    Payload {
+        archive,
+        commits,
+        dirty,
+    }
+    Settings {
+        archive_dirty,
+        archive_max_file_mb,
+    }
+}

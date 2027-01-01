@@ -125,3 +125,11 @@ crate::native::inputs::fields! {
         pid,
     }
 }
+
+crate::native::inputs::required! {
+    Status {
+        reason,
+        state,
+        url,
+    }
+}

@@ -645,3 +645,12 @@ crate::native::inputs::fields! {
         name || "",
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        load_name,
+        rel,
+        root,
+        tier,
+    }
+}

@@ -82,3 +82,10 @@ crate::hermes_cli::config::readers! {
         reasoning_effort,
     }
 }
+
+crate::native::inputs::required! {
+    Lead {
+        frame,
+        time,
+    }
+}

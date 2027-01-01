@@ -302,3 +302,33 @@ crate::native::inputs::fields! {
 }
 
 pub const DEFAULT_STREAM_DRAIN_TIMEOUT: f64 = 2.0;
+
+crate::native::inputs::required! {
+    AnnouncedAlias {
+        output_index,
+        sequence,
+    }
+    Args {
+        command,
+    }
+    Last {
+        after_tool,
+        text,
+        tool_seen,
+    }
+    Pending {
+        arguments,
+        item,
+        output_index,
+        sequence,
+    }
+    Reply {
+        final_response,
+    }
+    Sanitized {
+        extra_body,
+    }
+    Update {
+        followup,
+    }
+}

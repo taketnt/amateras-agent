@@ -96,3 +96,43 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Descriptor {
+        heartbeat,
+        identity,
+        owner,
+        route,
+        target,
+    }
+    Envelope {
+        automation,
+        provenance,
+        source,
+    }
+    Metadata {
+        plugin_card,
+        presentation,
+    }
+    Moved {
+        request_id,
+    }
+    Payload {
+        local_automation_v1,
+        native_text_v1,
+    }
+    Row {
+        payload,
+        principal_id,
+        request_id,
+    }
+    Tick {
+        omitted,
+        output,
+    }
+    Waiting {
+        admission_id,
+        payload,
+        request_id,
+    }
+}

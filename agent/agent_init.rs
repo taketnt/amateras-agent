@@ -476,3 +476,9 @@ crate::native::inputs::fields! {
         extra_body,
     }
 }
+
+crate::native::inputs::required! {
+    Tool {
+        function,
+    }
+}

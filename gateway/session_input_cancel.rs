@@ -179,3 +179,9 @@ impl CancelledInputs {
         )
     }
 }
+
+crate::native::inputs::required! {
+    Claimed {
+        generation,
+    }
+}

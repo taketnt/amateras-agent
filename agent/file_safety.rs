@@ -117,3 +117,14 @@ pub const ORDERED_HOME_CREDENTIAL_DIRS: &[&str] = &[
     ".config/gh",
     ".config/gcloud",
 ];
+
+crate::native::inputs::required! {
+    Info {
+        inner_path,
+    }
+    Share {
+        drive,
+        host,
+        rest,
+    }
+}

@@ -449,6 +449,12 @@ crate::native::inputs::fields! {
 
 pub const REPLAY_PLANS_MAX: usize = 512;
 
+crate::native::inputs::required! {
+    Tc {
+        function,
+    }
+}
+
 #[cfg(test)]
 mod wire_tests {
     use super::*;

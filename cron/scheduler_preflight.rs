@@ -188,6 +188,21 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Job {
+        base_url,
+    }
+    Layered {
+        gateway,
+    }
+    Matched {
+        chat_id,
+    }
+    Target {
+        platform,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

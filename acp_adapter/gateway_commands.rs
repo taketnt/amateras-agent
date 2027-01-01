@@ -165,3 +165,25 @@ crate::native::inputs::fields! {
         note,
     }
 }
+
+crate::native::inputs::required! {
+    Fields {
+        provider,
+    }
+    Lost {
+        execution_generation,
+    }
+    Receipt {
+        execution_generation,
+    }
+    Reply {
+        message,
+        notice,
+    }
+    Result {
+        rewound_count,
+    }
+    Update {
+        provider,
+    }
+}

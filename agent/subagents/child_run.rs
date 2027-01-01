@@ -163,3 +163,33 @@ crate::native::inputs::fields! {
         last_activity_ts,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        duration_seconds,
+        failure_reason,
+        status,
+        summary,
+    }
+    LastSeen {
+        iter,
+        stale,
+        tool,
+        ts,
+    }
+    Result {
+        usage_limit,
+    }
+    Resumed {
+        cwd,
+    }
+    Scope {
+        service_tier,
+    }
+    Tc {
+        id,
+    }
+    WorktreeInfo {
+        path,
+    }
+}

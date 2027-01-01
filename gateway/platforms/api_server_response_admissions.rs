@@ -67,7 +67,10 @@ pub fn find_admission(
             Ok(None)
         };
     };
-    if row["principal_id"] != "api" || row["request_id"] != request {
+    let fields = required_inputs::Row(&row);
+    if fields.principal_id().map_err(|_| "permission_denied")? != "api"
+        || fields.request_id().map_err(|_| "permission_denied")? != request
+    {
         return Err("permission_denied");
     }
     if store
@@ -77,17 +80,22 @@ pub fn find_admission(
     {
         return Err("admission_conflict");
     }
-    let id = row["admission_id"].as_str().ok_or("admission_conflict")?;
+    let id = fields
+        .admission_id()
+        .map_err(|_| "admission_conflict")?
+        .as_str()
+        .ok_or("admission_conflict")?;
     store
         .bind_request_admission(key, id)
         .map_err(|_| "admission_conflict")?;
     Ok(Some(row))
 }
 pub fn admitted_context(row: &Value, replay: bool) -> Result<Value, &'static str> {
-    let payload = &row["payload"];
+    let fields = required_inputs::Row(row);
+    let payload = fields.payload().map_err(|_| "permission_denied")?;
     let data = &payload["api_turn_v1"];
     let settings = &data["settings"];
-    if row["principal_id"] != "api" || !data.is_object() {
+    if fields.principal_id().map_err(|_| "permission_denied")? != "api" || !data.is_object() {
         return Err("permission_denied");
     }
     if data
@@ -182,5 +190,25 @@ crate::native::inputs::fields! {
         history || [],
         media,
         settings => {},
+    }
+}
+
+crate::native::inputs::required! {
+    Body {
+        conversation,
+        conversation_history,
+        input,
+    }
+    Row {
+        admission_id,
+        payload,
+        principal_id,
+        request_id,
+        status,
+        target_session_id,
+    }
+    RunKwargs {
+        gateway_session_key,
+        walked_from,
     }
 }

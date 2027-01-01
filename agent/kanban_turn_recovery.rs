@@ -46,3 +46,18 @@ crate::native::inputs::fields! {
         turn_exit_reason || "",
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        claim_expires,
+        claim_lock,
+        current_run_id,
+        status,
+        worker_pid,
+    }
+    Run {
+        claim_expires,
+        ended_at,
+        worker_pid,
+    }
+}

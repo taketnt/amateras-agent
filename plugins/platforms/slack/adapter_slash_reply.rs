@@ -101,6 +101,15 @@ impl ReplyOwner {
 
 pub const DM_REPLACE_TTL: f64 = 120.0;
 
+crate::native::inputs::required! {
+    Ctx {
+        channel_id,
+        dm_attempted,
+        team_id,
+        ts,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

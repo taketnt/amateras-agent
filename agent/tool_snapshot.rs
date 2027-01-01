@@ -506,3 +506,21 @@ crate::native::inputs::fields! {
         name => "",
     }
 }
+
+crate::native::inputs::required! {
+    Before {
+        engine_names,
+        memory_names,
+    }
+    Norm {
+        name,
+    }
+    Schema {
+        name,
+    }
+    Undo {
+        after,
+        before,
+        owner,
+    }
+}

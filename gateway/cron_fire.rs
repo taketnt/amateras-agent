@@ -223,3 +223,12 @@ crate::native::inputs::fields! {
 }
 
 pub const POLL_SECONDS: f64 = 0.1;
+
+crate::native::inputs::required! {
+    Handoff {
+        detached,
+    }
+    Params {
+        home,
+    }
+}

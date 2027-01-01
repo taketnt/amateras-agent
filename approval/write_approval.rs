@@ -450,3 +450,15 @@ crate::native::inputs::fields! {
         payload => {},
     }
 }
+
+crate::native::inputs::required! {
+    Found {
+        path,
+    }
+    Owner {
+        path,
+    }
+    Payload {
+        content,
+    }
+}

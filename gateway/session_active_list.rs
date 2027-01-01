@@ -97,3 +97,9 @@ crate::native::inputs::fields! {
         title || "",
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        status,
+    }
+}

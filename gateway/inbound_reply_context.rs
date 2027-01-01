@@ -202,3 +202,11 @@ crate::native::inputs::fields! {
         message_ids,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        chat_id,
+        content,
+        platform,
+    }
+}

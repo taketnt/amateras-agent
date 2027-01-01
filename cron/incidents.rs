@@ -230,6 +230,13 @@ crate::native::patterns::compiled!(
 
 pub const MAX_SIGNATURE_ERROR_CHARS: usize = 200;
 
+crate::native::inputs::required! {
+    Row {
+        n,
+        state,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

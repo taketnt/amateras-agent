@@ -444,6 +444,15 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Picked {
+        bootstrap,
+        build,
+        start,
+        test,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

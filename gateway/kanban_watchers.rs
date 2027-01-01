@@ -235,3 +235,15 @@ crate::native::inputs::fields! {
         summary,
     }
 }
+
+crate::native::inputs::required! {
+    EventPayload {
+        artifacts,
+        summary,
+    }
+    Sub {
+        chat_id,
+        platform,
+        task_id,
+    }
+}

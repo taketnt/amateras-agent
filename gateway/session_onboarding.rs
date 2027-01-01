@@ -140,3 +140,20 @@ pub fn skip(c: &AuthorityConnection, db: &mut Connection, p: &Value, now: f64) -
     tx.commit().map_err(storage)?;
     Ok(json!({"skipped":step.result["skipped_all"]==true,"withdraw":"setup_beat"}))
 }
+
+crate::native::inputs::required! {
+    Plan {
+        claimed,
+        facts,
+        opening,
+        replaced,
+        stored,
+    }
+    Staged {
+        policy,
+        session_id,
+    }
+    StoredRecord {
+        facts,
+    }
+}

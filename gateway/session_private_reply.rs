@@ -184,3 +184,17 @@ crate::native::inputs::fields! {
         message_id,
     }
 }
+
+crate::native::inputs::required! {
+    Envelope {
+        event,
+        source,
+    }
+    Payload {
+        text,
+    }
+    Route {
+        chat_id,
+        platform,
+    }
+}

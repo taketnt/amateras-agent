@@ -187,3 +187,14 @@ pub const SKIPPED_MAX: usize = 50;
 pub const TARGET_MAX: usize = 200;
 pub const KIND_MAX: usize = 40;
 pub const EXPORT_MAX: usize = 4096;
+
+crate::native::inputs::required! {
+    Data {
+        items,
+        total,
+    }
+    Item {
+        kind,
+        target,
+    }
+}

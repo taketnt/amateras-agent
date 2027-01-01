@@ -489,3 +489,11 @@ crate::native::inputs::fields! {
         updated_at,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        instance_id,
+        profile_id,
+        purpose,
+    }
+}

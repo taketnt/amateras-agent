@@ -183,3 +183,9 @@ crate::native::inputs::fields! {
         value,
     }
 }
+
+crate::native::inputs::required! {
+    Kwargs {
+        contract,
+    }
+}

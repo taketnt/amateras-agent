@@ -83,3 +83,15 @@ impl Adoptions {
         Ok(true)
     }
 }
+
+crate::native::inputs::required! {
+    Receipt {
+        entry,
+        policy,
+        principal_id,
+        profile_id,
+        request_id,
+        route,
+        session_id,
+    }
+}

@@ -412,3 +412,16 @@ crate::native::inputs::fields! {
         interrupted,
     }
 }
+
+crate::native::inputs::required! {
+    EarlyResult {
+        messages,
+    }
+    Msg {
+        tool_call_id,
+    }
+    TaskContext {
+        platform,
+        session_id,
+    }
+}

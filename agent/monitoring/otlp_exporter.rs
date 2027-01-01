@@ -89,3 +89,12 @@ crate::native::patterns::compiled!(
     SAFE_RESOURCE_VALUE_PATTERN,
     r#"\A(?:^[A-Za-z0-9._:/-]{1,128}$)\z"#
 );
+
+crate::native::inputs::required! {
+    Sdk {
+        batch_span_processor ["BatchSpanProcessor"],
+        otlpspan_exporter ["OTLPSpanExporter"],
+        resource ["Resource"],
+        tracer_provider ["TracerProvider"],
+    }
+}

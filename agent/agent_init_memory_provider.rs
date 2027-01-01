@@ -107,3 +107,9 @@ pub fn memory_provider_init_kwargs(
     }
     out
 }
+
+crate::native::inputs::required! {
+    Kwargs {
+        platform,
+    }
+}

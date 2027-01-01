@@ -445,3 +445,20 @@ crate::native::inputs::fields! {
         result,
     }
 }
+
+crate::native::inputs::required! {
+    Receipts {
+        root,
+    }
+    Record {
+        args,
+        at,
+        name,
+        result,
+    }
+    Run {
+        current,
+        cwd,
+        result,
+    }
+}

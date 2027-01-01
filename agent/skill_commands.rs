@@ -250,3 +250,26 @@ crate::native::inputs::fields! {
         auto_load,
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        path,
+        status,
+    }
+    Info {
+        name,
+    }
+    LoadedSkill {
+        skill_dir,
+    }
+    Payload {
+        error,
+    }
+    Row {
+        name,
+        revoked,
+    }
+    SkillInfo {
+        skill_dir,
+    }
+}

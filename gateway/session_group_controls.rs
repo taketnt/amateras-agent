@@ -376,3 +376,24 @@ crate::native::inputs::fields! {
         room_id,
     }
 }
+
+crate::native::inputs::required! {
+    Meta {
+        ui_meta,
+    }
+    Params {
+        execution_generation,
+        request_id,
+        room_id,
+    }
+    Previous {
+        updated_at,
+    }
+    Room {
+        room_id,
+        updated_at,
+    }
+    Task {
+        identity,
+    }
+}

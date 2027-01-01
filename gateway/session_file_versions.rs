@@ -141,3 +141,11 @@ crate::native::inputs::fields! {
 }
 
 pub const PREVIEW_BYTES: usize = 4 * 1024 * 1024;
+
+crate::native::inputs::required! {
+    Params {
+        current_hash,
+        hash,
+        path,
+    }
+}

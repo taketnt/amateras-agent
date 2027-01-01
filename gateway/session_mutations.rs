@@ -173,3 +173,28 @@ crate::native::inputs::fields! {
         target_session_id,
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        session,
+    }
+    Params {
+        expected_revision,
+        operation,
+        payload,
+        request_id,
+        session_id,
+    }
+    Payload {
+        project_membership,
+    }
+    Prepared {
+        snapshot,
+    }
+    Result {
+        branched_session_id,
+        deleted_ids,
+        previous_target_session_id,
+        target_session_id,
+    }
+}

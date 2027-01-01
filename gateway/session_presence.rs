@@ -248,3 +248,13 @@ crate::native::inputs::fields! {
         sessions,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        away,
+        basis,
+        can_alert,
+        idle_seconds,
+        sessions,
+    }
+}

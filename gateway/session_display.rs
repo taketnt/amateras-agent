@@ -304,3 +304,10 @@ crate::native::inputs::fields! {
         chat_type || "",
     }
 }
+
+crate::native::inputs::required! {
+    Committed {
+        reply_to,
+        title_preview,
+    }
+}

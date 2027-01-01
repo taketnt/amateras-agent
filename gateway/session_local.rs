@@ -196,3 +196,27 @@ crate::native::inputs::fields! {
         base_url,
     }
 }
+
+crate::native::inputs::required! {
+    Info {
+        launch_request,
+        lazy,
+        model,
+    }
+    Params {
+        project_id,
+    }
+    Receipt {
+        entry,
+        lineage,
+        policy,
+        principal_id,
+        profile_id,
+        request_id,
+        route,
+        session_id,
+    }
+    Staged {
+        session_id,
+    }
+}

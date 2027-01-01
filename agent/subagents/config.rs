@@ -223,3 +223,27 @@ crate::native::inputs::fields! {
         api_mode,
     }
 }
+
+crate::native::inputs::required! {
+    Backup {
+        provider,
+    }
+    Kwargs {
+        provider_data_collection,
+    }
+    Named {
+        api_mode,
+        base_url,
+        provider,
+    }
+    Route {
+        api_mode,
+        provider,
+    }
+    Values {
+        api_mode,
+        base_url,
+        model,
+        provider,
+    }
+}

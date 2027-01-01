@@ -332,6 +332,15 @@ crate::native::inputs::fields! {
 
 pub const MARKER_TTL_SECONDS: usize = 24 * 3600;
 
+crate::native::inputs::required! {
+    Job {
+        id,
+    }
+    Record {
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

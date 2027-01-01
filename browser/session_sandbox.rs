@@ -94,3 +94,10 @@ crate::native::inputs::fields! {
         cdp_url || "",
     }
 }
+
+crate::native::inputs::required! {
+    Info {
+        cdp_url,
+        session_name,
+    }
+}

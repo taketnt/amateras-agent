@@ -222,3 +222,10 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Part {
+        text,
+        type_field ["type"],
+    }
+}

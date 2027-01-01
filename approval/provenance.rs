@@ -143,3 +143,10 @@ crate::native::inputs::fields! {
         rule => "",
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        description,
+        scope,
+    }
+}

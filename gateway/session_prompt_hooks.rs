@@ -94,3 +94,12 @@ impl PromptTable {
         }
     }
 }
+
+crate::native::inputs::required! {
+    Payload {
+        params,
+    }
+    Prompt {
+        kind,
+    }
+}

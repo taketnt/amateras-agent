@@ -322,3 +322,13 @@ crate::native::inputs::fields! {
         platforms || {},
     }
 }
+
+crate::native::inputs::required! {
+    Resp {
+        error,
+    }
+    RpcBody {
+        id,
+        params,
+    }
+}

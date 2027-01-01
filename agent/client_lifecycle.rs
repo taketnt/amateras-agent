@@ -39,3 +39,17 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Cache {
+        client,
+        in_use,
+        key,
+        poisoned,
+    }
+    Process {
+        owner_task_id,
+        session_id,
+        status,
+    }
+}

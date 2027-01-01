@@ -211,3 +211,9 @@ crate::native::inputs::fields! {
         never_active_days,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        filters,
+    }
+}

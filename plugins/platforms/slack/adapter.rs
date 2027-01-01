@@ -544,3 +544,65 @@ crate::native::inputs::fields! {
         channel_id,
     }
 }
+
+crate::native::inputs::required! {
+    Asker {
+        team_id,
+        user_id,
+    }
+    Att {
+        fallback,
+    }
+    Context {
+        channel_id,
+    }
+    Ctx {
+        posts,
+        response_url,
+    }
+    Data {
+        channel,
+    }
+    EnvelopeTeam {
+        id,
+    }
+    Fields {
+        team_id,
+    }
+    InfoResp {
+        file,
+    }
+    Metadata {
+        channel_id,
+        team_id,
+        thread_id,
+        thread_ts,
+    }
+    Node {
+        user_id,
+    }
+    Provider {
+        plan_line,
+    }
+    SlashCtx {
+        posts,
+    }
+    State {
+        chat_id,
+    }
+    Stream {
+        ts,
+    }
+    Synthetic {
+        channel,
+    }
+    Team {
+        id,
+    }
+    UploadResult {
+        error,
+    }
+    Value {
+        channel_id,
+    }
+}

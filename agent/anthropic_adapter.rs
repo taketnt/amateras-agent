@@ -331,3 +331,20 @@ crate::native::inputs::fields! {
 
 pub const ANTHROPIC_DEFAULT_OUTPUT_LIMIT: usize = 128_000;
 pub const POST_STOP_EOF_DRAIN_SECONDS: f64 = 0.05;
+
+crate::native::inputs::required! {
+    Block {
+        name,
+    }
+    Hooks {
+        request,
+    }
+    Kwargs {
+        base_url,
+        timeout,
+    }
+    Tool {
+        description,
+        name,
+    }
+}

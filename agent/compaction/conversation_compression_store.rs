@@ -339,6 +339,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    DurableState {
+        cooldown_until,
+        error,
+        session_exists,
+    }
+    Payload {
+        content,
+    }
+    Row {
+        message_uid,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

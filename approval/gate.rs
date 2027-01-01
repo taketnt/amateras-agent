@@ -208,3 +208,17 @@ crate::native::inputs::fields! {
 }
 
 pub const DENIAL_TALLY_MAX_SESSIONS: usize = 256;
+
+crate::native::inputs::required! {
+    Ask {
+        session_key,
+    }
+    Decision {
+        cancelled,
+        choice,
+        resolved,
+    }
+    Effective {
+        command_allowlist,
+    }
+}

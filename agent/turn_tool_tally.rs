@@ -69,3 +69,16 @@ crate::native::inputs::fields! {
         status,
     }
 }
+
+crate::native::inputs::required! {
+    Kwargs {
+        function_name,
+    }
+    Tally {
+        attempted,
+        not_started,
+        refused,
+        refused_names,
+        unsaved_after_run,
+    }
+}

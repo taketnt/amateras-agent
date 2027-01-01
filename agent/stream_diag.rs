@@ -383,3 +383,18 @@ pub fn emit_stream_drop(
 }
 
 pub const PARKED_MAX: usize = 512;
+
+crate::native::inputs::required! {
+    Diag {
+        serving_provider,
+    }
+    Marks {
+        prompt_built,
+        prompt_start,
+    }
+    Timing {
+        first_delta,
+        first_kind,
+        send,
+    }
+}

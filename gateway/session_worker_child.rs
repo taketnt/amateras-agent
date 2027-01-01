@@ -85,3 +85,11 @@ crate::native::inputs::fields! {
         delegation || {},
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        execution_id,
+        payload,
+        session_id,
+    }
+}

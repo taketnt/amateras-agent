@@ -152,3 +152,14 @@ pub fn stop_returned(
 crate::native::failure::named! {
     ClaimReturned: ["Exception"],
 }
+
+crate::native::inputs::required! {
+    Row {
+        admission_id,
+        generation,
+        payload,
+    }
+    Started {
+        generation,
+    }
+}

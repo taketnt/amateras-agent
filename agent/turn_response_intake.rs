@@ -68,3 +68,9 @@ crate::native::inputs::fields! {
         text => "",
     }
 }
+
+crate::native::inputs::required! {
+    Part {
+        text,
+    }
+}

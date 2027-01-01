@@ -349,3 +349,19 @@ crate::native::inputs::fields! {
 }
 
 pub const CURSOR_MAX_CHARS: usize = 1024;
+
+crate::native::inputs::required! {
+    Held {
+        key,
+        segment,
+        state,
+        through,
+        whole,
+    }
+    Params {
+        session_id,
+    }
+    Row {
+        tool_call_id,
+    }
+}

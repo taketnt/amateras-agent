@@ -145,3 +145,14 @@ crate::native::inputs::fields! {
         submission_ids,
     }
 }
+
+crate::native::inputs::required! {
+    Params {
+        finite,
+        unattended,
+    }
+    Row {
+        admission_id,
+        payload,
+    }
+}

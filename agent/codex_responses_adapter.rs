@@ -324,3 +324,37 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    ApiKwargs {
+        reasoning,
+    }
+    Item {
+        type_field ["type"],
+    }
+    Msg {
+        codex_message_items,
+    }
+    Normalized {
+        tools,
+    }
+    Part {
+        text,
+    }
+    Ri {
+        type_field ["type"],
+    }
+    Route {
+        endpoint,
+        is_xai_responses,
+    }
+    Val {
+        data,
+    }
+    VideoItem {
+        type_field ["type"],
+    }
+    Wire {
+        type_field ["type"],
+    }
+}

@@ -237,3 +237,9 @@ crate::native::inputs::fields! {
         session,
     }
 }
+
+crate::native::inputs::required! {
+    Execution {
+        execution_generation,
+    }
+}

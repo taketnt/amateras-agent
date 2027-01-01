@@ -75,3 +75,10 @@ crate::native::inputs::fields! {
         url || "",
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        connection_id,
+        profile,
+    }
+}

@@ -408,3 +408,9 @@ crate::native::inputs::fields! {
         ambiguous,
     }
 }
+
+crate::native::inputs::required! {
+    Kwargs {
+        limits,
+    }
+}

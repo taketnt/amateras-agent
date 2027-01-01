@@ -316,3 +316,9 @@ crate::native::inputs::fields! {
         title_preview,
     }
 }
+
+crate::native::inputs::required! {
+    Display {
+        reply_to,
+    }
+}

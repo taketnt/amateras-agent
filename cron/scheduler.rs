@@ -1495,6 +1495,29 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    DeliveryTarget {
+        chat_id,
+        platform,
+    }
+    Execution {
+        id,
+    }
+    Job {
+        base_url,
+        execution_id,
+        id,
+        origin,
+    }
+    Payload {
+        job,
+        profile_home,
+    }
+    Queued {
+        status,
+    }
+}
+
 #[cfg(test)]
 mod run_tests {
     use super::*;

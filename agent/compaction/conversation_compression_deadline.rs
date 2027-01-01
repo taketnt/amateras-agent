@@ -311,6 +311,13 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Cfg {
+        context_timeout_seconds,
+        context_total_ceiling_seconds,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

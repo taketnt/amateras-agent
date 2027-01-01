@@ -599,3 +599,15 @@ crate::native::inputs::fields! {
         guardrail_refusal,
     }
 }
+
+crate::native::inputs::required! {
+    Anchor {
+        prompt_tokens,
+    }
+    Part {
+        text,
+    }
+    Usage {
+        prompt_tokens,
+    }
+}

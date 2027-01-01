@@ -231,3 +231,12 @@ crate::native::inputs::fields! {
         items,
     }
 }
+
+crate::native::inputs::required! {
+    Msg {
+        error,
+    }
+    Params {
+        uri,
+    }
+}

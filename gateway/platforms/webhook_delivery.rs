@@ -210,3 +210,19 @@ crate::native::inputs::fields! {
         provenance,
     }
 }
+
+crate::native::inputs::required! {
+    Delivery {
+        deliver,
+        deliver_extra,
+        profile,
+        route,
+    }
+    Payload {
+        native_text_v1,
+    }
+    Result {
+        deliver,
+        deliver_extra,
+    }
+}

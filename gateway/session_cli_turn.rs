@@ -297,3 +297,14 @@ crate::native::inputs::fields! {
         parameters => {},
     }
 }
+
+crate::native::inputs::required! {
+    Override {
+        model,
+        provider,
+        reasoning,
+    }
+    Runtime {
+        base_url,
+    }
+}

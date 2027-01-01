@@ -273,3 +273,15 @@ crate::native::inputs::fields! {
         paused,
     }
 }
+
+crate::native::inputs::required! {
+    Lists {
+        restarted,
+        started,
+        stopped,
+    }
+    Slot {
+        config,
+        hot_start,
+    }
+}

@@ -202,3 +202,9 @@ crate::native::inputs::fields! {
         display_metadata,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        display_metadata,
+    }
+}

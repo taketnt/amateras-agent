@@ -163,6 +163,12 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Target {
+        platform,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -131,3 +131,10 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Part {
+        image_url,
+        text,
+    }
+}

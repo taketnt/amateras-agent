@@ -283,6 +283,22 @@ pub const MAX_EVENTS_PER_SESSION_ROOT: usize = 100;
 pub const MAX_TOTAL_UNREFERENCED_EVENTS: usize = 10_000;
 pub const MAX_UNATTRIBUTED_RUNS: usize = 256;
 
+crate::native::inputs::required! {
+    Event {
+        created_at,
+    }
+    Evidence {
+        status,
+    }
+    Row {
+        changed_paths_json,
+    }
+    State {
+        last_edit_at,
+        last_event_id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

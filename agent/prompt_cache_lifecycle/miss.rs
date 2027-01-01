@@ -600,3 +600,41 @@ crate::native::inputs::fields! {
         confidence,
     }
 }
+
+crate::native::inputs::required! {
+    Raw {
+        answered,
+        at,
+        cause,
+        children,
+        clock_expired,
+        clock_reason,
+        confidence,
+        digests,
+        diverged_at,
+        effort,
+        kind,
+        kinds,
+        last,
+        observed,
+        prompt_tokens,
+        read_tokens,
+        rewrites,
+        scope,
+        sent_at,
+        session_id,
+        thinking,
+        upstream,
+        write_tokens,
+    }
+    State {
+        answered,
+        rewrites_pending,
+    }
+    Tally {
+        expected,
+        last,
+        surprises,
+        written_tokens,
+    }
+}

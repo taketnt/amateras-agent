@@ -112,3 +112,16 @@ crate::native::inputs::fields! {
         session_id,
     }
 }
+
+crate::native::inputs::required! {
+    Item {
+        delivered_at,
+        unread,
+    }
+    Params {
+        session_id,
+    }
+    Stored {
+        cwd,
+    }
+}

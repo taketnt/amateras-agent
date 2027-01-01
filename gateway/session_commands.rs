@@ -307,3 +307,13 @@ crate::native::inputs::fields! {
         type_field ["type"],
     }
 }
+
+crate::native::inputs::required! {
+    Entry {
+        type_field ["type"],
+    }
+    Params {
+        attachments,
+        profile,
+    }
+}

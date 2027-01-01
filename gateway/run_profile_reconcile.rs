@@ -213,3 +213,13 @@ crate::native::inputs::fields! {
         new_field ["new"] || "",
     }
 }
+
+crate::native::inputs::required! {
+    Result {
+        added,
+        parked,
+        removed,
+        rescanned,
+        served_profiles,
+    }
+}

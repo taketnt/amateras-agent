@@ -170,3 +170,10 @@ pub const THEME_TIMEOUT_S: usize = 15;
 pub const THEME_PICK_TIMEOUT_S: usize = 300;
 pub const TOUR_TIMEOUT_S: usize = 45;
 pub const TOUR_PROBE_TIMEOUT_S: usize = 10;
+
+crate::native::inputs::required! {
+    Result {
+        picked,
+        said,
+    }
+}

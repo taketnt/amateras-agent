@@ -226,3 +226,10 @@ pub fn matches_sensitive_auto_approve_names(value: &str) -> bool {
         ".env" | ".env.local" | ".env.production" | "id_rsa" | "id_ed25519"
     )
 }
+
+crate::native::inputs::required! {
+    Args {
+        patch,
+        path,
+    }
+}

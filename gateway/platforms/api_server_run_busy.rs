@@ -112,3 +112,17 @@ crate::native::inputs::fields! {
         status => "queued",
     }
 }
+
+crate::native::inputs::required! {
+    Head {
+        generation,
+        principal_id,
+        request_id,
+    }
+    Row {
+        admission_id,
+        seq,
+        status,
+        target_session_id,
+    }
+}

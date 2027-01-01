@@ -45,3 +45,12 @@ fn card_only() {
     assert_eq!(suggested_name(&host), Some("Alex"));
     assert!(facts.stored().get("full_name").is_none());
 }
+
+crate::native::inputs::required! {
+    Host {
+        locale,
+        machine,
+        machine_kind,
+        nvidia_platform,
+    }
+}

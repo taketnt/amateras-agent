@@ -88,3 +88,9 @@ crate::native::inputs::fields! {
 }
 
 pub const DEFAULT_LEGACY_CHARS_PER_TOKEN: f64 = 13.5;
+
+crate::native::inputs::required! {
+    Item {
+        encrypted_content,
+    }
+}

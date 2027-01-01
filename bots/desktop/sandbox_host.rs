@@ -93,6 +93,12 @@ crate::native::patterns::compiled!(X_DISPLAY_PATTERN, r#"\A(?::[0-9]+(\.[0-9]+)?
 
 pub const REPORTED_DROPS_MAX: usize = 64;
 
+crate::native::inputs::required! {
+    Live {
+        display ["DISPLAY"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -250,3 +250,11 @@ crate::native::inputs::fields! {
         event_name,
     }
 }
+
+crate::native::inputs::required! {
+    Info {
+        attempts,
+        config,
+        next_retry,
+    }
+}

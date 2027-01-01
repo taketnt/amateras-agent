@@ -225,3 +225,10 @@ crate::native::inputs::fields! {
         under_systemd,
     }
 }
+
+crate::native::inputs::required! {
+    Ctx {
+        tracer_pid,
+        under_systemd,
+    }
+}

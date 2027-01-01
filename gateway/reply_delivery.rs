@@ -314,3 +314,16 @@ crate::native::inputs::fields! {
         silenced,
     }
 }
+
+crate::native::inputs::required! {
+    Captured {
+        result,
+    }
+    Frame {
+        policy,
+    }
+    Result {
+        session_id,
+        silenced,
+    }
+}

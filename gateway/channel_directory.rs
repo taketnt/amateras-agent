@@ -345,3 +345,28 @@ crate::native::inputs::fields! {
         type_field ["type"] || "dm",
     }
 }
+
+crate::native::inputs::required! {
+    Base {
+        platforms,
+    }
+    Ch {
+        guild,
+        id,
+        name,
+    }
+    Channel {
+        name,
+        type_field ["type"],
+    }
+    ChInfo {
+        user,
+    }
+    Entry {
+        id,
+        name,
+    }
+    UserResp {
+        user,
+    }
+}

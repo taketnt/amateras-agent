@@ -160,6 +160,33 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Job {
+        id,
+    }
+    Now {
+        monitor,
+        script,
+    }
+    Prepared {
+        claim_by,
+        monitor_context,
+        monitor_ok,
+        monitor_state,
+        prerun_script,
+    }
+    Record {
+        prepared,
+    }
+    Row {
+        error,
+        status,
+    }
+    State {
+        baseline,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -168,3 +168,20 @@ crate::native::inputs::fields! {
         final_response,
     }
 }
+
+crate::native::inputs::required! {
+    AgentResult {
+        session_id,
+        silenced,
+        usage_limit,
+    }
+    Captured {
+        result,
+    }
+    Metadata {
+        gateway_input_owner,
+    }
+    Result {
+        final_response,
+    }
+}

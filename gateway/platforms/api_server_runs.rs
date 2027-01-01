@@ -596,10 +596,23 @@ impl Runs {
                 if prior != fp {
                     return Err((409, "idempotency_key_conflict"));
                 }
-                let id = state["run_id"].as_str().ok_or(STORAGE)?;
+                let id = required_inputs::Record(&state)
+                    .run_id()
+                    .map_err(|_| STORAGE)?
+                    .as_str()
+                    .ok_or(STORAGE)?;
                 let snapshot = self.find(id)?.snapshot();
                 return Ok((
-                    accepted_response(id, snapshot["status"].as_str().ok_or(STORAGE)?, true).0,
+                    accepted_response(
+                        id,
+                        required_inputs::Record(&snapshot)
+                            .status()
+                            .map_err(|_| STORAGE)?
+                            .as_str()
+                            .ok_or(STORAGE)?,
+                        true,
+                    )
+                    .0,
                     true,
                 ));
             }
@@ -787,5 +800,32 @@ crate::native::inputs::fields! {
     AgentOverrides {
         requested_model,
         requested_provider,
+    }
+}
+
+crate::native::inputs::required! {
+    Entry {
+        content,
+        role,
+    }
+    Kw {
+        tool_call_id,
+    }
+    Msg {
+        content,
+        role,
+    }
+    Record {
+        reason,
+        run_id,
+        status,
+    }
+    Result {
+        pending_steer,
+        turn_exit_reason,
+    }
+    Row {
+        generation,
+        target_session_id,
     }
 }

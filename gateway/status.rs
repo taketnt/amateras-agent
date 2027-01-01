@@ -145,3 +145,9 @@ crate::native::inputs::fields! {
         start_time,
     }
 }
+
+crate::native::inputs::required! {
+    Payload {
+        platforms,
+    }
+}

@@ -183,3 +183,9 @@ crate::native::inputs::fields! {
         partial_overflow,
     }
 }
+
+crate::native::inputs::required! {
+    Response {
+        already_sent,
+    }
+}

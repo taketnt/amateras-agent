@@ -146,3 +146,9 @@ crate::hermes_cli::config::readers! {
         hooks,
     }
 }
+
+crate::native::inputs::required! {
+    Allowlist {
+        approvals,
+    }
+}

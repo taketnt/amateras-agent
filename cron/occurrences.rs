@@ -202,6 +202,18 @@ crate::native::inputs::fields! {
 
 pub const SPREAD_TICK_SLACK_SECONDS: usize = 60;
 
+crate::native::inputs::required! {
+    Job {
+        id,
+        jitter_seconds,
+    }
+    Row {
+        claimed_at,
+        finished_at,
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

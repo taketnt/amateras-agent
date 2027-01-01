@@ -925,6 +925,19 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Anchors {
+        blockers,
+        completed,
+        last_dropped_turns,
+        relevant_files,
+        user_asks,
+    }
+    CallKwargs {
+        messages,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -156,6 +156,20 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Job {
+        execution_id,
+        id,
+    }
+    Record {
+        content,
+        delay,
+        home,
+        refusals,
+        status,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

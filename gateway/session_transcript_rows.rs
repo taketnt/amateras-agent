@@ -86,3 +86,9 @@ crate::native::inputs::fields! {
         text,
     }
 }
+
+crate::native::inputs::required! {
+    Summary {
+        summary,
+    }
+}

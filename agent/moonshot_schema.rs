@@ -171,3 +171,13 @@ crate::native::inputs::fields! {
         function,
     }
 }
+
+crate::native::inputs::required! {
+    Node {
+        enum_field ["enum"],
+    }
+    Repaired {
+        any_of ["anyOf"],
+        enum_field ["enum"],
+    }
+}

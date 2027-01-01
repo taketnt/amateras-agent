@@ -206,3 +206,9 @@ crate::native::inputs::fields! {
         request_id,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        status,
+    }
+}

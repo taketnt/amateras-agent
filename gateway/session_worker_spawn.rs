@@ -50,3 +50,10 @@ impl<T> Acquisition<T> {
         }
     }
 }
+
+crate::native::inputs::required! {
+    State {
+        cancelled,
+        process,
+    }
+}

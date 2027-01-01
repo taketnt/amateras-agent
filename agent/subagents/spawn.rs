@@ -149,3 +149,10 @@ crate::native::inputs::fields! {
 }
 
 pub const CHILD_CAP_MIN: usize = 16_000;
+
+crate::native::inputs::required! {
+    Rt {
+        base_url,
+        provider,
+    }
+}

@@ -321,3 +321,17 @@ crate::native::inputs::fields! {
         requested_provider => "",
     }
 }
+
+crate::native::inputs::required! {
+    Override {
+        base_url,
+        model,
+    }
+    Pin {
+        channel_prompt,
+        context_key,
+        context_prompt,
+        parent_chat_id,
+        redact_pii,
+    }
+}

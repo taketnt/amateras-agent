@@ -146,3 +146,19 @@ crate::native::inputs::fields! {
         stop_generation,
     }
 }
+
+crate::native::inputs::required! {
+    Hello {
+        ancestors,
+        birth,
+        pid,
+    }
+    Row {
+        admission_id,
+    }
+    Scope {
+        epoch,
+        execution_id,
+        generation,
+    }
+}

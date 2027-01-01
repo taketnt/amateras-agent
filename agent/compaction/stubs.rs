@@ -652,3 +652,13 @@ crate::native::inputs::fields! {
 pub const COLD_CACHE_MIN_RECLAIM_TOKENS: usize = 16_000;
 pub const UNREAD_STUB_EXCERPT_CHARS: usize = 600;
 pub const MAX_PRUNED_SKILL_MARKERS: usize = 20;
+
+crate::native::inputs::required! {
+    Body {
+        status,
+        tool,
+    }
+    Original {
+        content,
+    }
+}

@@ -96,3 +96,14 @@ pub fn apply_pending_workspace(
     }
     result
 }
+
+crate::native::inputs::required! {
+    Payload {
+        cwd,
+        effort,
+        policy,
+    }
+    Prepared {
+        snapshot,
+    }
+}

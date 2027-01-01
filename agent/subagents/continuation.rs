@@ -62,3 +62,14 @@ crate::native::inputs::fields! {
         toolsets || null,
     }
 }
+
+crate::native::inputs::required! {
+    Owed {
+        output_schema,
+    }
+    Spec {
+        goal,
+        route,
+        session_id,
+    }
+}

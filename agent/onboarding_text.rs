@@ -304,3 +304,14 @@ crate::native::inputs::fields! {
         waiting || {},
     }
 }
+
+crate::native::inputs::required! {
+    Picks {
+        connected,
+        newly_connected,
+    }
+    Record {
+        facts,
+        picks,
+    }
+}

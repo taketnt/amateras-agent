@@ -63,6 +63,16 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Execution {
+        error,
+    }
+    Job {
+        execution_id,
+        id,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

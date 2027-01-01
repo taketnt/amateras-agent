@@ -167,3 +167,9 @@ fn picker_uses_root_location_and_segment_activity() {
     );
     assert_eq!(stale, json!({"preview":"existing"}));
 }
+
+crate::native::inputs::required! {
+    Row {
+        session_id,
+    }
+}

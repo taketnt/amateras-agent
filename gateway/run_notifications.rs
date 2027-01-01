@@ -455,3 +455,20 @@ crate::native::inputs::fields! {
         platform => "",
     }
 }
+
+crate::native::inputs::required! {
+    Envelope {
+        provenance,
+    }
+    Evt {
+        event_id,
+        session_id,
+    }
+    Sibling {
+        delegation_id,
+    }
+    Watcher {
+        check_interval,
+        session_id,
+    }
+}

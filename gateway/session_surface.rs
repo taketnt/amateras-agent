@@ -190,3 +190,12 @@ crate::native::inputs::fields! {
         client,
     }
 }
+
+crate::native::inputs::required! {
+    Row {
+        payload,
+    }
+    Surface {
+        surface,
+    }
+}

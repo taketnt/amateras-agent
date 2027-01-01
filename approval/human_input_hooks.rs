@@ -96,3 +96,9 @@ crate::native::records::snapshot! {
         multi_select,
     }
 }
+
+crate::native::inputs::required! {
+    Payload {
+        request_id,
+    }
+}

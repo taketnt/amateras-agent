@@ -225,3 +225,12 @@ crate::native::inputs::fields! {
         reset_to,
     }
 }
+
+crate::native::inputs::required! {
+    Fields {
+        reason,
+    }
+    Sessions {
+        orphan_end_grace_s,
+    }
+}

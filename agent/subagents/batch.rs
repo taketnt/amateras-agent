@@ -119,3 +119,26 @@ crate::native::inputs::fields! {
         last_activity_ts,
     }
 }
+
+crate::native::inputs::required! {
+    Dispatch {
+        delegation_id,
+        error,
+    }
+    Entry {
+        error,
+        task_index,
+    }
+    Refusal {
+        error,
+    }
+    Routing {
+        origin_session_id,
+        origin_ui_session_id,
+        parent_session_id,
+        session_key,
+    }
+    Task {
+        goal,
+    }
+}

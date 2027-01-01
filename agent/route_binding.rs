@@ -59,3 +59,19 @@ crate::native::inputs::fields! {
         reasoning_echo => false,
     }
 }
+
+crate::native::inputs::required! {
+    PreSwap {
+        fields,
+        snapshot,
+    }
+    Rt {
+        compressor_base_url,
+        compressor_context_length,
+        compressor_model,
+        compressor_provider,
+        model,
+        provider,
+        use_prompt_caching,
+    }
+}

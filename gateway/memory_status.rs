@@ -69,3 +69,9 @@ pub fn memory_status(heartbeat: &Value, sentinel: &Value, now: f64) -> Value {
 
 pub const CRITICAL_AVAILABLE_FRACTION: f64 = 0.05;
 pub const ELEVATED_AVAILABLE_FRACTION: f64 = 0.15;
+
+crate::native::inputs::required! {
+    Status {
+        last_boot_watchdog_exit,
+    }
+}

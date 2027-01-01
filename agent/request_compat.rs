@@ -142,3 +142,12 @@ crate::native::inputs::fields! {
         stream_usage,
     }
 }
+
+crate::native::inputs::required! {
+    Inputs {
+        base_url,
+        model,
+        profile,
+        provider,
+    }
+}

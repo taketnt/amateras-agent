@@ -102,3 +102,11 @@ crate::native::inputs::fields! {
 }
 
 pub const RESTART_RECORD_TTL_SECONDS: f64 = 600.0;
+
+crate::native::inputs::required! {
+    Record {
+        action,
+        spawned_at,
+        spawner,
+    }
+}

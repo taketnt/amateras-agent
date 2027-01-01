@@ -379,6 +379,64 @@ crate::native::inputs::fields! {
     }
 }
 
+crate::native::inputs::required! {
+    Adopted {
+        owner_epoch,
+    }
+    Asked {
+        interval,
+    }
+    Data {
+        request_id,
+    }
+    Entry {
+        choices,
+        multi_select,
+        qid,
+        question,
+    }
+    Frame {
+        args,
+        chat_id,
+        home,
+        ignore_user_config,
+        is_error,
+        name,
+        policy,
+        prompt_id,
+        route,
+        safe_mode,
+        scope,
+        text,
+        type_field ["type"],
+        user_id,
+        value,
+        version,
+    }
+    Media {
+        media_urls,
+    }
+    Result {
+        silence_turn_id,
+    }
+    Scope {
+        epoch,
+        execution_id,
+        generation,
+        pid,
+        profile_id,
+        session_id,
+    }
+    State {
+        answer,
+        event,
+    }
+    Usage {
+        input_tokens,
+        output_tokens,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

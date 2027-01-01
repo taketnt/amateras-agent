@@ -138,3 +138,10 @@ crate::native::inputs::fields! {
         message || "",
     }
 }
+
+crate::native::inputs::required! {
+    ReplayStats {
+        items,
+        messages,
+    }
+}

@@ -363,3 +363,16 @@ crate::native::inputs::fields! {
         db_persisted ["_db_persisted"],
     }
 }
+
+crate::native::inputs::required! {
+    Metadata {
+        title_preview,
+    }
+    Result {
+        messages,
+    }
+    TurnUserMsg {
+        api_content,
+        content,
+    }
+}

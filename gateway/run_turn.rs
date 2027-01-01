@@ -124,3 +124,14 @@ crate::native::inputs::fields! {
         platform_toolsets || {},
     }
 }
+
+crate::native::inputs::required! {
+    AgentResult {
+        queued_terminal_notification_category,
+        queued_terminal_reply_private,
+    }
+    Response {
+        already_sent,
+        final_response,
+    }
+}

@@ -119,3 +119,9 @@ crate::hermes_cli::config::readers! {
         moa,
     }
 }
+
+crate::native::inputs::required! {
+    Envelope {
+        moa_turn_v1,
+    }
+}

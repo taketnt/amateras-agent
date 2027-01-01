@@ -256,6 +256,23 @@ fn drive(
             save(&mut store, agent, "stopped")?;
             return Err("turn interrupted".into());
         }
+        if super::turn_response_check::reasoning_deadline_exceeded(&msg) {
+            recovery.finish(&mut msg);
+            if let Some(mut partial) = super::turn_response_intake::expired_partial(&msg)? {
+                if partial["codex_reasoning_items"].is_array()
+                    || partial["reasoning_details"].is_array()
+                {
+                    super::message_metadata::stamp_reasoning_tokens(
+                        &mut partial,
+                        reply.usage.usage.tokens.reasoning_tokens,
+                    );
+                }
+                agent.history.push(partial);
+            }
+            save(&mut store, agent, "stopped")?;
+            provider.session_warning(super::turn_response_intake::DEADLINE_NOTICE.to_owned());
+            return Err(super::turn_response_check::REASONING_DEADLINE_EXCEEDED.into());
+        }
         if let Some((db, route)) = store.as_deref_mut().zip(provider.outage_route()) {
             if super::provider_outage_budget::Budget::new(db, route)
                 .finish(false)

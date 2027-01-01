@@ -852,7 +852,12 @@ impl ChatStream {
                 calls.push(entry);
             }
         }
-        let finish = if incomplete || clean_eof {
+        let finish = if self.finish_reason.as_deref().is_some_and(|s| {
+            s.trim()
+                .eq_ignore_ascii_case(super::turn_response_check::REASONING_DEADLINE_EXCEEDED)
+        }) {
+            super::turn_response_check::REASONING_DEADLINE_EXCEEDED
+        } else if incomplete || clean_eof {
             "length"
         } else {
             self.finish_reason.as_deref().unwrap_or("stop")

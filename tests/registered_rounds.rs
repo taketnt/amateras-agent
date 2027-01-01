@@ -613,3 +613,250 @@ mod outbound_arguments {
         assert_eq!(serde_json::from_str::<Value>(encoded).unwrap(), v);
     }
 }
+
+mod expired_turn {
+    use super::*;
+    use amateras_agent::agent::{
+        turn_response_check::REASONING_DEADLINE_EXCEEDED as END,
+        turn_response_intake::DEADLINE_NOTICE,
+    };
+    struct Deadline {
+        row: Value,
+        calls: usize,
+        warnings: Vec<String>,
+    }
+    impl Deadline {
+        fn new(payload: Value) -> Self {
+            let mut row = payload;
+            row["role"] = json!("assistant");
+            row["finish_reason"] = json!(END);
+            Self {
+                row,
+                calls: 0,
+                warnings: vec![],
+            }
+        }
+    }
+    impl Provider for Deadline {
+        fn complete(&mut self, _: &[Value]) -> Result<Value, String> {
+            self.calls += 1;
+            if self.calls > 1 {
+                return Err("unexpected retry".into());
+            }
+            Ok(self.row.clone())
+        }
+        fn session_warning(&mut self, message: String) {
+            self.warnings.push(message);
+        }
+    }
+    #[test]
+    fn expired_response_never_executes_or_retries() {
+        let mut a = agent(bind(vec![entry("web_search", |_| panic!("expired"))]));
+        let mut p = Deadline::new(
+            json!({"content":"<think>private</think>続き","tool_calls":[search()],"usage":{"prompt_tokens":2,"completion_tokens":3,"total_tokens":5}}),
+        );
+        assert_eq!(a.turn("go", &mut p, 8).unwrap_err(), END);
+        assert_eq!(p.calls, 1);
+        assert_eq!(p.warnings, [DEADLINE_NOTICE]);
+        assert_eq!(a.usage.snapshot()["api_call_count"], 1);
+        assert_eq!(a.history().len(), 2);
+        assert_eq!(
+            a.history()[1],
+            json!({"role":"assistant","finish_reason":END,"content":"続き"})
+        );
+        assert!(a.retry_receipts().is_empty());
+        assert_eq!(a.turn("next", &mut Script::default(), 2).unwrap(), "done");
+    }
+    #[test]
+    fn empty_turn_does_not_invent_an_answer() {
+        for v in [
+            json!({}),
+            json!({"content":"  "}),
+            json!({"content":"<think>internal</think>"}),
+            json!({"tool_calls":[search()]}),
+            json!({"function_call":{"name":"web_search"}}),
+        ] {
+            let mut p = Deadline::new(v);
+            let mut a = Agent::default();
+            assert_eq!(a.turn("go", &mut p, 10).unwrap_err(), END);
+            assert_eq!(a.history().len(), 1);
+            assert_eq!(p.calls, 1);
+        }
+    }
+    #[test]
+    fn preserves_signed_records_without_tool_metadata() {
+        let signed = json!({"type":"reasoning.text","text":"opaque","signature":"sig"});
+        let native = json!({"type":"reasoning","encrypted_content":"opaque"});
+        let mut p = Deadline::new(
+            json!({"reasoning_details":[signed,{"type":"function_call"}],"provider_data":{"codex_reasoning_items":[native,{"type":"function_call"}],"extra":"omitted"},"unexpected":"omitted"}),
+        );
+        let mut a = Agent::default();
+        assert_eq!(a.turn("go", &mut p, 2).unwrap_err(), END);
+        let row = &a.history()[1];
+        assert_eq!(row["content"], "");
+        assert_eq!(row["reasoning_details"], json!([signed]));
+        assert_eq!(row["codex_reasoning_items"], json!([native]));
+        assert!(row.get("provider_data").is_none());
+        assert!(row.get("unexpected").is_none());
+    }
+    #[test]
+    fn refusal_and_interrupt_take_precedence() {
+        let mut a = Agent::default();
+        let mut p = Deadline::new(json!({"content":"unusable","refusal":"blocked"}));
+        assert!(a.turn("go", &mut p, 5).is_err());
+        assert_eq!(a.history().len(), 1);
+        assert!(p.warnings.is_empty());
+        let mut p =
+            Deadline::new(json!({"display_metadata":{"interrupted":true},"content":"part"}));
+        assert_eq!(a.turn("go", &mut p, 5).unwrap_err(), "turn interrupted");
+        assert!(p.warnings.is_empty());
+    }
+    #[test]
+    fn partial_survives_reopen_without_dispatch_receipts() {
+        let db = Db::new();
+        let mut s = db.open("s");
+        s.set_registered_tools(Some(bind(vec![echo()]))).unwrap();
+        let mut p = Deadline::new(
+            json!({"content":[{"type":"text","text":"partial"},{"type":"thinking","text":"hidden"}],"tool_calls":[search()]}),
+        );
+        assert_eq!(s.turn("go", &mut p, 5).unwrap_err(), END);
+        // The dispatch table is created lazily on the first attempt.
+        assert_eq!(
+            rusqlite::Connection::open(db.path())
+                .unwrap()
+                .query_row(
+                    "SELECT count(*) FROM sqlite_master WHERE name='tool_dispatch_attempts'",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+            0
+        );
+        drop(s);
+        let mut s = db.open("s");
+        assert_eq!(s.agent().history()[1]["content"], "partial");
+        assert!(!s.verdict().eligible());
+        assert!(s.resume(&mut p).is_err());
+        assert_eq!(p.calls, 1);
+    }
+    #[test]
+    fn answer_only_expiry_retires_original_receipt() {
+        let db = Db::new();
+        let mut s = db.open("s");
+        s.set_registered_tools(Some(bind(vec![echo()]))).unwrap();
+        assert_eq!(
+            s.turn("go", &mut Script::new(vec![search()]), 1)
+                .unwrap_err(),
+            "step budget exhausted"
+        );
+        let original = db.slots();
+        let mut p = Deadline::new(json!({"content":"part","tool_calls":[search()]}));
+        assert_eq!(s.resume(&mut p).unwrap_err(), END);
+        drop(s);
+        let mut s = db.open("s");
+        assert_eq!(s.agent().history().last().unwrap()["content"], "part");
+        assert!(s.resume(&mut p).is_err());
+        assert_eq!(p.calls, 1);
+        assert_eq!(db.slots(), original);
+    }
+}
+
+mod deadline_routes {
+    use super::*;
+    use amateras_agent::agent::{
+        chat_completion_helpers::ChatStream,
+        transports::{base::ProviderTransport, codex::CodexTransport},
+        turn_response_check::{
+            assistant_choice, codex_finish_reason, reasoning_deadline_exceeded, TurnReply,
+            REASONING_DEADLINE_EXCEEDED as END,
+        },
+    };
+    fn read(v: Value) -> TurnReply {
+        TurnReply::from_response(v, &json!({}), &json!({"api_mode":"codex_responses"})).unwrap()
+    }
+    fn assert_terminal(reply: TurnReply) {
+        assert_eq!(reply.message["finish_reason"], END);
+        assert!(reply.truncation.is_none());
+        assert!(reply.empty_context.is_none());
+        assert!(reply.message.get("tool_calls").is_none());
+    }
+    #[test]
+    fn choice_and_message_deadlines_survive_other_finish_reasons() {
+        for finish in ["stop", "length", "tool_calls", "incomplete"] {
+            let mut v = json!({"choices":[{"finish_reason":finish,"message":{"role":"assistant","finish_reason":END,"tool_calls":[search()]}}]});
+            assert_terminal(read(v.clone()));
+            assert!(assistant_choice(v.clone()).is_err());
+            v["choices"][0]["finish_reason"] = json!(END);
+            v["choices"][0]["message"]["finish_reason"] = json!(finish);
+            assert_terminal(read(v));
+        }
+    }
+    #[test]
+    fn expired_stream_drops_truncated_arguments_without_retry() {
+        let mut stream = ChatStream::default();
+        stream.feed(&json!({"choices":[{"delta":{"role":"assistant","content":"partial"}}]}));
+        stream.feed(&json!({"choices":[{"delta":{"tool_calls":[{"index":0,"id":"one","type":"function","function":{"name":"web_search","arguments":"{"}}]},"finish_reason":END}]}));
+        stream.feed(&json!({"choices":[],"usage":{"prompt_tokens":2,"completion_tokens":3}}));
+        let response = stream.finish().unwrap();
+        assert_eq!(response["choices"][0]["finish_reason"], END);
+        let reply = read(response);
+        assert_eq!(reply.message["content"], "partial");
+        assert_terminal(reply);
+    }
+    #[test]
+    fn responses_adapter_drops_incomplete_functions() {
+        for output in [
+            json!([]),
+            json!([{"type":"function_call"}]),
+            json!([{"type":"function_call","name":"web_search","call_id":"x","arguments":"{}"}]),
+        ] {
+            let r = json!({"status":"incomplete","incomplete_details":{"reason":END},"output":output,"output_text":"kept","usage":{"input_tokens":2,"output_tokens":3}});
+            let normalized = CodexTransport.normalize_response(&r).unwrap();
+            assert_eq!(normalized.finish_reason, END);
+            assert_eq!(normalized.content.as_deref(), Some("kept"));
+            assert!(normalized.tool_calls.is_none());
+            assert_eq!(normalized.usage.unwrap().total_tokens, 5);
+        }
+    }
+    #[test]
+    fn expiry_is_not_an_output_ceiling_or_filter() {
+        for (reason, expected) in [
+            ("length", "length"),
+            ("max_output_tokens", "length"),
+            ("content_filter", "content_filter"),
+            (END, END),
+        ] {
+            let r = json!({"status":"incomplete","incomplete_details":{"reason":reason}});
+            assert_eq!(codex_finish_reason(&r, true), expected);
+            assert_eq!(reasoning_deadline_exceeded(&r), reason == END);
+        }
+        assert!(!reasoning_deadline_exceeded(
+            &json!({"status":"completed","incomplete_details":{"reason":END}})
+        ));
+        let r = json!({"choices":[{"message":{"role":"assistant","content":"partial"},"finish_reason":"length"}]});
+        assert!(read(r).truncation.is_some());
+    }
+    #[test]
+    fn direct_and_nested_status() {
+        let raw = json!({"role":"assistant","status":" INCOMPLETE ","incomplete_details":{"reason":" Reasoning_Deadline_Exceeded "},"tool_calls":[search()]});
+        assert_terminal(read(raw.clone()));
+        assert_terminal(read(
+            json!({"choices":[{"message":raw,"finish_reason":"stop"}]}),
+        ));
+        assert_terminal(read(
+            json!({"status":"incomplete","incomplete_details":{"reason":END},"choices":[{"message":{"role":"assistant","content":"part"}}]}),
+        ));
+    }
+    #[test]
+    fn invalid_roles_and_provider_failures_do_not_become_partials() {
+        for message in [
+            json!({"role":"user"}),
+            json!({"role":"assistant","error":"failed"}),
+            json!({"role":"assistant","refusal":"blocked"}),
+            json!({"role":"assistant","finish_reason":"content_filter"}),
+        ] {
+            let r = json!({"choices":[{"finish_reason":END,"message":message}]});
+            assert!(TurnReply::from_response(r, &Value::Null, &Value::Null).is_err());
+        }
+    }
+}

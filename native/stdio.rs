@@ -249,7 +249,7 @@ impl<F: FnMut(StreamEvent)> Provider for ObservedStdio<F> {
     fn answer_only_reply(&mut self, history: &[Value]) -> Result<TurnReply, String> {
         exchange(
             history,
-            RequestKind::Answer,
+            RequestKind::Resume,
             &InterruptControl::default(),
             &mut self.notify,
             self.preview,
@@ -367,7 +367,7 @@ impl Provider for Stdio {
     fn answer_only_reply(&mut self, history: &[Value]) -> Result<TurnReply, String> {
         exchange(
             history,
-            RequestKind::Answer,
+            RequestKind::Resume,
             &InterruptControl::default(),
             &mut |_| {},
             false,
@@ -421,6 +421,7 @@ impl Provider for Stdio {
 enum RequestKind<'a> {
     Single,
     Answer,
+    Resume,
     Turn(RetryOptions, Option<&'a RetryPatch>),
 }
 fn exchange(
@@ -452,7 +453,7 @@ fn invoke(
     }
     let fallback;
     let tools: &[Value] = match kind {
-        RequestKind::Answer => &[],
+        RequestKind::Answer | RequestKind::Resume => &[],
         RequestKind::Turn(_, Some(patch)) if patch.tool_definitions().is_some() => {
             patch.tool_definitions().unwrap_or_default()
         }
@@ -531,6 +532,11 @@ fn invoke(
             Attempt::Reply(reply) => *reply,
             failure => return Ok(failure),
         },
+        RequestKind::Resume
+            if crate::agent::turn_response_check::reasoning_deadline_exceeded(&response) =>
+        {
+            TurnReply::from_response(response, &request, options)?
+        }
         RequestKind::Turn(_, None) => TurnReply::from_response(response, &request, options)?,
         _ => {
             let usage = crate::agent::turn_usage::ResponseUsage::from_response(&response, options);

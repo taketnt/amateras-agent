@@ -350,7 +350,7 @@ pub fn apply_pending(
             actor,
             &params,
             host,
-            Some(&slot.stored),
+            super::session_mutations::PolicyOrigin::Deferred(&slot.stored),
         ) {
             Ok(v) => v,
             Err(e)

@@ -33,7 +33,7 @@ pub fn tool_selection_key(enabled: Option<&[String]>, disabled: &[String]) -> To
 fn names(raw: &str) -> Names {
     raw.split_whitespace().map(str::to_owned).collect()
 }
-fn strings(v: &Value) -> Names {
+pub(crate) fn strings(v: &Value) -> Names {
     if let Some(s) = v.as_str() {
         return s
             .split(',')
@@ -74,7 +74,7 @@ impl Toolsets {
         ]{
             let tools=names(tools);
             if !matches!(key,"video"|"video_gen"|"project"|"catalog"|"bot_room"){catalog.core.extend(tools.clone());}
-            let platforms=if matches!(key,"catalog"|"project"){names("desktop")}else{Names::new()};
+            let platforms=match key{"catalog"=>names("desktop"),"project"=>names("desktop tui"),_=>Names::new()};
             catalog.groups.insert(key.into(),Toolset{tools,description:key.into(),platforms,..Default::default()});
         }
         for (key, include) in [

@@ -593,3 +593,17 @@ pub(crate) fn visit_pr_outputs(
     }
     Ok(())
 }
+
+/// A peer is scoped by its source as well as its route. A missing counter
+/// denotes a conversation with no recorded reset boundary.
+pub fn latest_conversation_boundary(
+    db: &Connection,
+    session_key: &str,
+    source: &str,
+) -> rusqlite::Result<Option<i64>> {
+    if session_key.is_empty() || source.is_empty() {
+        return Ok(None);
+    }
+    let generation = super::sql_common::conversation_generation(db, source, session_key)?;
+    Ok((generation > 0).then_some(generation))
+}

@@ -140,7 +140,13 @@ impl SessionBindingRepository for SQLiteSessionBindingRepository {
         parent: &SessionId,
         entry: &Object,
     ) -> BindingResult<()> {
-        self.write(epoch, |tx| policy::reset_target(tx, &parent.0, entry))
+        self.write(epoch, |tx| {
+            let owner = local::local_lineage_owner(tx, &parent.0).map_err(sql)?;
+            if policy::receipt(tx, &owner)?.profile_id != self.profile {
+                return Err(refusal("permission_denied"));
+            }
+            policy::reset_target(tx, &parent.0, entry)
+        })
     }
     fn end_idle(
         &self,

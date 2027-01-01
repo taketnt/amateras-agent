@@ -103,7 +103,11 @@ pub fn mutate_runtime_session(
                 affected.truncate(1);
                 _mutation_publish::branch_in_transaction(tx, sid, &payload, prepared)?
             }
-            "reset" => _mutation_publish::reset_in_transaction(tx, sid)?,
+            "reset" => {
+                // Target advancement also serves the binding API and owns the logical revision.
+                affected.clear();
+                _mutation_publish::reset_in_transaction(tx, sid)?
+            }
             "model" | "reasoning" | "workspace" | "editor_mcp" | "edit_policy" => {
                 _runtime_picks::policy_in_transaction(tx, sid, op, &payload, prepared)?
             }
@@ -133,11 +137,16 @@ pub fn mutate_runtime_session(
         } else {
             Value::Null
         };
-        tx.execute(
-            "INSERT INTO state_meta(key,value) VALUES(?,?)",
-            params![key, json!({"digest":digest,"result":result}).to_string()],
-        )
-        .map_err(sql_error)?;
+        if tx
+            .execute(
+                "INSERT INTO state_meta(key,value) VALUES(?,?)",
+                params![key, json!({"digest":digest,"result":result}).to_string()],
+            )
+            .map_err(sql_error)?
+            != 1
+        {
+            return Err(refuse("storage_unavailable"));
+        }
         Ok(json!({"result":result,"replayed":false,"gone":gone}))
     })
 }

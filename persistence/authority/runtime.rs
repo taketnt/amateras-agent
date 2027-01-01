@@ -918,3 +918,14 @@ mod tests {
         assert!(chat_pick_key("p", "s", &params).is_err());
     }
 }
+
+/// A consistent view of the active binding and its logical execution fence.
+pub trait ResetRuntime: SessionRuntimeRepository {
+    fn reset_binding(
+        &self,
+        epoch: i64,
+        profile: &str,
+        principal: &str,
+        sid: &str,
+    ) -> Result<(i64, super::bindings::SessionBinding), PersistenceError>;
+}

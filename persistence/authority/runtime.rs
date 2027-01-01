@@ -835,6 +835,28 @@ crate::native::records::snapshot! {
     }
 }
 
+/// Read the current target under the same authority as the pending mutation.
+/// The transcript token is private to preparation and commit.
+pub trait CompressionRuntime: SessionRuntimeRepository {
+    fn compression_input(
+        &self,
+        epoch: i64,
+        profile: &str,
+        principal: &str,
+        sid: &str,
+        snapshot: &JsonValue,
+    ) -> Result<(Vec<JsonValue>, String), PersistenceError>;
+    fn compression_current(
+        &self,
+        epoch: i64,
+        profile: &str,
+        principal: &str,
+        sid: &str,
+        target: &str,
+        generation: i64,
+    ) -> Result<bool, PersistenceError>;
+}
+
 /// A consistent view of the active binding and its logical execution fence.
 pub trait ResetRuntime: SessionRuntimeRepository {
     fn reset_binding(

@@ -129,6 +129,7 @@ pub(crate) fn mutate_with_retirement(
                 require_idle(tx, &affected)?;
                 rewind(tx, sid, &target, &payload)?
             }
+            "compress" => _mutation_publish::compress_in_transaction(tx, sid, prepared)?,
             "branch" => {
                 affected.truncate(1);
                 _mutation_publish::branch_in_transaction(tx, sid, &payload, prepared)?

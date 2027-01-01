@@ -319,3 +319,161 @@ pub fn branch_in_transaction(
     }
     Ok(json!({"branched_session_id":child,"copied_messages":rows.len()}))
 }
+
+use crate::persistence::sqlite::conversation::_store::{
+    compaction_display::{carried_text, durable_copy},
+    display_reconcile::reconcile_display_orders,
+    messages_sql::stamp_compaction_summary_timestamps,
+    rules::{coerce_epoch, lift_data_use},
+    uid_carry::{
+        carry_uid_timestamps, legacy_display_copies, link_legacy_display_copies,
+        recover_legacy_carry_uids, snapshot_display_links,
+    },
+    write_guards::write_guards_reject,
+};
+
+/// Include row identity and the physical revision: a turn may rewrite an
+/// existing row without changing the logical session revision.
+pub(super) fn compression_input(
+    db: &rusqlite::Connection,
+    target: &str,
+) -> RuntimeResult<(Vec<Value>, String)> {
+    let (rev, closed, archived): (i64, bool, bool) = db
+        .query_row(
+            "SELECT revision,ended_at IS NOT NULL,archived FROM sessions WHERE id=?",
+            [target],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .map_err(sql_error)?;
+    if closed || archived {
+        return Err(refuse("session_busy"));
+    }
+    let mut rows = stored_rows(db, target).map_err(sql_error)?;
+    rows.retain(active);
+    let digest = crate::persistence::authority::vocabulary::admission_fingerprint(
+        target,
+        &json!([rev, rows]),
+    );
+    for m in &mut rows {
+        lift_data_use(m);
+        if let Some(obj) = m.as_object_mut() {
+            for k in [
+                "session_id",
+                "active",
+                "compacted",
+                "display_order",
+                "display_identity",
+            ] {
+                obj.remove(k);
+            }
+        }
+    }
+    Ok((rows, digest))
+}
+
+pub(super) fn compress_in_transaction(
+    tx: &Transaction<'_>,
+    sid: &str,
+    prepared: &Value,
+) -> RuntimeResult<Value> {
+    let current = super::_runtime_picks::validate_prepared(tx, sid, prepared)?;
+    let target = current["target"]
+        .as_str()
+        .ok_or_else(|| refuse("storage_unavailable"))?;
+    let invalid = || refuse("invalid_params");
+    let mut after = prepared["messages"]
+        .as_array()
+        .cloned()
+        .ok_or_else(invalid)?;
+    if !after.iter().any(|m| m["_compressed_summary"] == true)
+        || after.iter().any(|m| {
+            !matches!(m["role"].as_str(), Some("user" | "assistant" | "tool"))
+                || m["_projected_orphan"] == true
+        })
+        || !prepared["summary"].is_object()
+    {
+        return Err(invalid());
+    }
+    let (before, digest) = compression_input(tx, target)?;
+    if prepared["transcript_token"] != digest {
+        return Err(refuse("revision_conflict"));
+    }
+    if write_guards_reject(tx, target, false).map_err(sql_error)? {
+        return Err(refuse("session_busy"));
+    }
+    let ids: std::collections::HashSet<_> = before.iter().filter_map(id).collect();
+    if after
+        .iter()
+        .any(|m| !m["_row_id"].is_null() && !id(m).is_some_and(|k| ids.contains(&k)))
+    {
+        return Err(invalid());
+    }
+    let links = snapshot_display_links(tx, target).map_err(sql_error)?;
+    recover_legacy_carry_uids(tx, target, &mut after, None).map_err(sql_error)?;
+    let legacy = legacy_display_copies(tx, target, &after, None, &ids).map_err(sql_error)?;
+    let originals = carried_text(tx, target, &after).map_err(sql_error)?;
+    carry_uid_timestamps(
+        tx,
+        target,
+        &mut after,
+        &Default::default(),
+        &Default::default(),
+    )
+    .map_err(sql_error)?;
+    let last = before
+        .iter()
+        .filter_map(|m| coerce_epoch(&m["timestamp"]))
+        .reduce(f64::max);
+    stamp_compaction_summary_timestamps(&mut after, last, None);
+    let count=tx.execute("UPDATE messages SET body=json_set(body,'$.active',0,'$.compacted',1) WHERE session_id=? AND coalesce(json_extract(body,'$.active'),1)=1",[target]).map_err(sql_error)?;
+    if count != before.len() {
+        return Err(refuse("revision_conflict"));
+    }
+    let start: i64 = tx
+        .query_row(
+            "SELECT coalesce(max(seq),-1)+1 FROM messages WHERE session_id=?",
+            [target],
+            |r| r.get(0),
+        )
+        .map_err(sql_error)?;
+    let mut insert = tx
+        .prepare("INSERT INTO messages(session_id,seq,body) VALUES(?,?,?)")
+        .map_err(sql_error)?;
+    for (offset, row) in after.iter_mut().enumerate() {
+        if let Some(ts) = coerce_epoch(&row["timestamp"]) {
+            *row = durable_copy(row, &originals, ts)
+        }
+        let obj = row.as_object_mut().ok_or_else(invalid)?;
+        for k in [
+            "_row_id",
+            "id",
+            "seq",
+            "session_id",
+            "_db_persisted",
+            "_canonical_row",
+            "_db_row_snapshot",
+            "display_order",
+            "display_identity",
+        ] {
+            obj.remove(k);
+        }
+        row["active"] = json!(1);
+        row["compacted"] = json!(0);
+        let sequence = start.checked_add(offset as i64).ok_or_else(invalid)?;
+        if insert
+            .execute(params![target, sequence, row.to_string()])
+            .map_err(sql_error)?
+            != 1
+        {
+            return Err(refuse("storage_unavailable"));
+        }
+        row["_row_id"] = json!(tx.last_insert_rowid());
+    }
+    reconcile_display_orders(tx, target, None).map_err(sql_error)?;
+    link_legacy_display_copies(tx, target, &links, &legacy, &after).map_err(sql_error)?;
+    if tx.execute("UPDATE sessions SET row_count=(SELECT count(*) FROM messages WHERE session_id=?1), revision=revision+1 WHERE id=?1 AND revision<9223372036854775807",[target]).map_err(sql_error)?!=1 ||
+ tx.execute("UPDATE sessions SET runtime_generation=runtime_generation+1 WHERE id=? AND runtime_generation<9223372036854775807",[sid]).map_err(sql_error)?!=1{return Err(refuse("revision_conflict"))}
+    Ok(
+        json!({"target_session_id":target,"previous_target_session_id":target,"message_count":after.len(),"summary":prepared["summary"]}),
+    )
+}

@@ -823,3 +823,129 @@ pub fn import_sessions(
     }
     Ok(Value::Object(outcome.result))
 }
+
+use super::session_mutation_compress::{prepare_compress, CompressRequest};
+use crate::persistence::authority::runtime::CompressionRuntime;
+
+/// Providers run outside SQLite's writer lock. The host keeps the engine
+/// alive until finish_compression, including after a refused commit.
+pub trait CompressionOwner {
+    fn authorize_compression(&self, actor: &AuthorityConnection, sid: &str) -> ControlResult<()>;
+    fn compression_api_mode(&self, sid: &str) -> &str;
+    fn estimate_context(&self, sid: &str, messages: &[Value]) -> usize;
+    fn summarize(
+        &self,
+        sid: &str,
+        target: &str,
+        history: &[Value],
+        request: &CompressRequest,
+    ) -> Result<Vec<Value>, &'static str>;
+    fn finish_compression(&mut self, sid: &str, committed: Option<&Value>);
+    fn refresh_prompt(&mut self, target: &str);
+    fn compression_applied(&mut self, sid: &str, result: &Value);
+    fn restore_after_compression(&mut self, sid: &str, result: &Value) -> ControlResult<()>;
+    fn post_compaction(&mut self, sid: &str, hook: &Value);
+}
+
+pub fn compress_session(
+    store: &impl CompressionRuntime,
+    epoch: i64,
+    profile: &str,
+    actor: &AuthorityConnection,
+    params: &Value,
+    host: &mut impl CompressionOwner,
+) -> ControlResult {
+    let sid = actor.session(params, "session:read")?;
+    actor.session(params, "session:control")?;
+    if actor.profile() != profile {
+        return Err(denied());
+    }
+    if params["operation"] != "compress" {
+        return Err(invalid());
+    }
+    let mut ran = false;
+    let mut hook = Value::Null;
+    let mut read_error = None;
+    let control = Control {
+        profile,
+        subject: actor.subject(),
+        capabilities: &["session:control"],
+    };
+    let response = mutate_session(
+        store,
+        epoch,
+        &control,
+        profile,
+        sid,
+        params,
+        |s, _| host.authorize_compression(actor, s).map_err(Into::into),
+        |_| false,
+        |_, payload, initial| {
+            let target = initial["snapshot"]["target"]
+                .as_str()
+                .ok_or("storage_unavailable")?;
+            let (history, token) = store
+                .compression_input(epoch, profile, actor.subject(), sid, initial)
+                .map_err(|err| {
+                    read_error = Some(mutation_error(err));
+                    "storage_unavailable"
+                })?;
+            let mut prepared = prepare_compress(
+                payload,
+                initial,
+                &history,
+                host.compression_api_mode(sid),
+                |rows| host.estimate_context(sid, rows),
+                |head, request| {
+                    ran = true;
+                    host.summarize(sid, target, head, request)
+                },
+            )?;
+            if prepared["status"].is_null() {
+                hook = prepared["post_compaction"].take();
+                prepared["transcript_token"] = token.into();
+            }
+            Ok(prepared)
+        },
+        |_, _| {},
+    );
+    let applied = match &response {
+        Ok(MutationResponse::Committed(out)) if !out.replayed => {
+            Some(Value::Object(out.result.clone()))
+        }
+        _ => None,
+    };
+    if ran {
+        host.finish_compression(sid, applied.as_ref());
+    }
+    let outcome = match response.map_err(|err| read_error.unwrap_or_else(|| mutation_error(err)))? {
+        MutationResponse::Prepared(report) => return Ok(report),
+        MutationResponse::Committed(out) => out,
+    };
+    let result = Value::Object(outcome.result);
+    let corrupt = || AuthorityRefusal::new("storage_unavailable");
+    let target = result["target_session_id"].as_str().ok_or_else(corrupt)?;
+    let generation = result["execution_generation"]
+        .as_i64()
+        .ok_or_else(corrupt)?;
+    if !outcome.replayed {
+        host.refresh_prompt(target)
+    }
+    let projection = store
+        .compression_current(epoch, profile, actor.subject(), sid, target, generation)
+        .map_err(mutation_error)
+        .and_then(|current| {
+            if current {
+                if !outcome.replayed {
+                    host.compression_applied(sid, &result);
+                }
+                host.restore_after_compression(sid, &result)?;
+            }
+            Ok(())
+        });
+    if !outcome.replayed && !hook.is_null() {
+        host.post_compaction(sid, &hook)
+    }
+    projection?;
+    Ok(result)
+}

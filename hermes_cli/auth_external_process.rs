@@ -31,7 +31,7 @@ pub fn resolve_external_process_command(
     if command.trim().is_empty() || command.chars().any(char::is_control) {
         return None;
     }
-    let found = locate_command(command, ctx, user_local_bin(std::env::consts::OS));
+    let found = locate_command(command, ctx, user_local_bin());
     let path = Path::new(found.command()?);
     if !path.is_absolute() {
         return None;

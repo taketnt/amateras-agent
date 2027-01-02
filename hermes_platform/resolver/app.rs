@@ -204,9 +204,9 @@ impl Resolver for AppResolver<'_> {
                     .collect(),
                 kind => {
                     let roots = match kind {
-                        "flatpak" => known_dirs::flatpak_export_dirs(&d.os_family),
-                        "snap" => known_dirs::snap_bin_dirs(&d.os_family),
-                        "app_bundle" => known_dirs::mac_application_dirs(&d.os_family),
+                        "flatpak" => known_dirs::flatpak_export_dirs(),
+                        "snap" => known_dirs::snap_bin_dirs(),
+                        "app_bundle" => known_dirs::mac_application_dirs(),
                         _ => continue,
                     };
                     roots

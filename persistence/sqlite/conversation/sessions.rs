@@ -729,3 +729,171 @@ crate::native::inputs::checks! {
         has_unread ["unread"] truthy,
     }
 }
+
+/// Roster polls use a read snapshot only. Never start the writable session
+/// service, perform migrations or wait for a writer on this path.
+pub mod roster {
+    use super::super::_store::{
+        local::local_lineage_owner, local_migration::LEGACY_PREFIX,
+        model_config::compression_tip_on, sessions::INTERNAL_LISTING_SOURCES,
+        sql_common::in_one_read, stored_reads::current_segments_on,
+    };
+    use super::{Connection, OpenFlags, OptionalExtension, Path, APP_ID};
+    use rusqlite::{params, Result, Row};
+    use serde_json::{json, Value};
+    use std::time::Duration;
+
+    struct Entry {
+        id: String,
+        title: String,
+        source: String,
+        started: f64,
+        active: f64,
+        count: i64,
+        reason: String,
+    }
+    impl Entry {
+        fn read(row: &Row<'_>) -> Result<Self> {
+            Ok(Self {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                source: row.get::<_, String>(2)?.trim().to_ascii_lowercase(),
+                started: row.get(3)?,
+                active: row.get(4)?,
+                count: row.get(5)?,
+                reason: row.get(6)?,
+            })
+        }
+        fn internal(&self) -> bool {
+            INTERNAL_LISTING_SOURCES.contains(&self.source.as_str())
+        }
+    }
+    const SELECT: &str = "SELECT id,coalesce(title,''),coalesce(source,''),coalesce(started_at,0),
+        coalesce(last_activity_at,started_at,0),row_count,coalesce(end_reason,'')
+        FROM sessions WHERE archived=0 AND (?1 IS NULL OR user_id=?1) AND trim(id)<>''";
+    const LOCAL: &str = " AND (chat_id LIKE 'local-%' OR EXISTS(
+        SELECT 1 FROM state_meta WHERE key=?2 || sessions.chat_id))";
+
+    fn by_id(db: &Connection, reader: Option<&str>, id: &str) -> Result<Option<Entry>> {
+        db.query_row(
+            &format!("{SELECT} AND id=?2"),
+            params![reader, id],
+            Entry::read,
+        )
+        .optional()
+        .map(|row| row.filter(|e| !e.internal()))
+    }
+
+    fn preview(db: &Connection, id: &str) -> Result<String> {
+        let text:Option<String>=db.query_row("SELECT json_extract(body,'$.content') FROM messages
+            WHERE session_id=? AND json_valid(body) AND coalesce(json_extract(body,'$.active'),1)=1
+            AND json_extract(body,'$.role') IN ('assistant','user')
+            AND json_type(body,'$.content')='text' AND trim(json_extract(body,'$.content'),char(9,10,13,32))<>''
+            ORDER BY seq DESC LIMIT 1",[id],|r|r.get(0)).optional()?;
+        let compact = text
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let mut chars = compact.chars();
+        let mut excerpt: String = chars.by_ref().take(80).collect();
+        if chars.next().is_some() {
+            excerpt.push_str("...");
+        }
+        Ok(excerpt)
+    }
+
+    fn summary(
+        db: &Connection,
+        reader: Option<&str>,
+        root: &Entry,
+        canonical: bool,
+    ) -> Result<Option<Value>> {
+        let tip = if canonical {
+            current_segments_on(db, std::slice::from_ref(&root.id))?
+                .remove(&root.id)
+                .unwrap_or_else(|| root.id.clone())
+        } else {
+            compression_tip_on(db, &root.id)?
+        };
+        // Recheck the resolved segment too, even for a local receipt.
+        let Some(target) = by_id(db, reader, &tip)? else {
+            return Ok(None);
+        };
+        let title = if canonical && root.reason != "compression" {
+            &root.title
+        } else {
+            &target.title
+        };
+        let mut value = json!({"id":root.id,"title":title,"preview":preview(db,&tip)?,
+            "started_at":target.started,"last_active":target.active,"message_count":target.count.max(0)});
+        value["resolved_id"] = json!(tip);
+        value["root_title"] = json!(root.title);
+        Ok(Some(value))
+    }
+    fn canonical(db: &Connection, reader: Option<&str>) -> Result<Option<Value>> {
+        let named = db
+            .query_row(
+                &format!("{SELECT}{LOCAL} AND title='Bot Chat' LIMIT 1"),
+                params![reader, LEGACY_PREFIX],
+                Entry::read,
+            )
+            .optional()?;
+        let Some(row) = named.filter(|r| !r.internal()) else {
+            return Ok(None);
+        };
+        let owner = local_lineage_owner(db, &row.id)?;
+        let Some(root) = by_id(db, reader, &owner)? else {
+            return Ok(None);
+        };
+        summary(db, reader, &root, true)
+    }
+
+    /// None is reserved for a verified operator. Regular readers never see
+    /// another owner's activity, including background workers.
+    pub fn fields(db: &Connection, reader: Option<&str>) -> Result<Value> {
+        if reader.is_some_and(|s| s.trim().is_empty()) {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
+        in_one_read(db, |db| {
+            let sources = serde_json::to_string(INTERNAL_LISTING_SOURCES).expect("static sources");
+            let worker = "lower(trim(coalesce(source,''))) IN (SELECT value FROM json_each(?3))";
+            let newest = " AND hidden=0 ORDER BY 5 DESC,4 DESC,id DESC LIMIT 1";
+            let latest = db
+                .query_row(
+                    &format!("{SELECT}{LOCAL} AND NOT ({worker}){newest}"),
+                    params![reader, LEGACY_PREFIX, sources],
+                    Entry::read,
+                )
+                .optional()?;
+            let worker = db
+                .query_row(
+                    &format!("{SELECT} AND {worker}{newest}"),
+                    params![reader, rusqlite::types::Null, sources],
+                    Entry::read,
+                )
+                .optional()?;
+            let recent = match latest {
+                Some(row) => summary(db, reader, &row, false)?,
+                None => None,
+            };
+            Ok(
+                json!({"last_session":recent,"canonical_session":canonical(db,reader)?,
+                "worker_session":worker.map(|e|json!({"id":e.id,"source":e.source,"title":e.title,"last_active":e.active}))}),
+            )
+        })
+    }
+
+    pub fn read(path: &Path, reader: Option<&str>) -> Result<Value> {
+        let db = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        db.busy_timeout(Duration::ZERO)?;
+        db.execute_batch("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;")?;
+        if db.query_row("PRAGMA application_id", [], |r| r.get::<_, i64>(0))? != APP_ID {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
+        fields(&db, reader)
+    }
+}

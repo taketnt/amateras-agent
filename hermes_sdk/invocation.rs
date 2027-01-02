@@ -46,17 +46,7 @@ impl CommandContext<'_> {
         title: &str,
         choices: &[Choice],
     ) -> Result<Option<String>, &'static str> {
-        let labels = choices.iter().map(|c| c.label.clone()).collect::<Vec<_>>();
-        let question = crate::gateway::plugin_command_choice::Choice {
-            question: title,
-            labels: &labels,
-            id: self.session_key.as_ref(),
-        };
-        if !question.valid() {
-            return Err("invalid choice prompt");
-        }
-        let answer = self.invocation.session()?.ask(title, choices);
-        Ok(answer.filter(|value| choices.iter().any(|choice| choice.value == *value)))
+        Ok(self.invocation.session()?.ask(title, choices))
     }
 }
 
@@ -88,5 +78,43 @@ mod tests {
         assert!(!tool.interrupted());
         stopped.set(true);
         assert!(tool.interrupted());
+    }
+
+    struct Picks;
+    impl SessionService for Picks {
+        fn ask(&self, title: &str, choices: &[Choice]) -> Option<String> {
+            (title == "pick").then(|| choices[0].value.clone())
+        }
+    }
+
+    #[test]
+    fn ask_choice_returns_the_session_answer() {
+        let command = |session: Option<&'static dyn SessionService>| CommandContext {
+            invocation: Invocation {
+                services: None,
+                session,
+            },
+            session_id: "s".into(),
+            session_key: "k".into(),
+            platform: "cli".into(),
+            source: "user".into(),
+        };
+        let choices = [Choice {
+            value: "a".into(),
+            label: "A".into(),
+            description: String::new(),
+        }];
+        assert_eq!(
+            command(Some(&Picks)).ask_choice("pick", &choices),
+            Ok(Some("a".into()))
+        );
+        assert_eq!(
+            command(Some(&Picks)).ask_choice("other", &choices),
+            Ok(None)
+        );
+        assert_eq!(
+            command(None).ask_choice("pick", &choices),
+            Err("No session bound to this invocation")
+        );
     }
 }

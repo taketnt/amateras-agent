@@ -62,3 +62,28 @@ pub fn epoch(c: &Connection, expected: i64) -> RoomResult<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fences_tables_and_epoch() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch("CREATE TABLE runtime_epoch(singleton INTEGER, epoch INTEGER); INSERT INTO runtime_epoch VALUES(1, 7); CREATE TABLE t(a, b);").unwrap();
+        assert!(table_exists(&c, "t").unwrap() && !table_exists(&c, "missing").unwrap());
+        assert_eq!(
+            table_columns(&c, "t")
+                .unwrap()
+                .into_iter()
+                .collect::<Vec<_>>(),
+            ["a", "b"]
+        );
+        assert!(table_columns(&c, "missing").unwrap().is_empty());
+        assert!(epoch(&c, 7).is_ok());
+        assert!(epoch(&c, 8).is_err());
+        assert!(fenced_update(&c, "UPDATE t SET a=1", [], invalid("lost")).is_err());
+        c.execute("INSERT INTO t VALUES(0, 0)", []).unwrap();
+        assert!(fenced_update(&c, "UPDATE t SET a=1", [], invalid("lost")).is_ok());
+    }
+}

@@ -4,7 +4,8 @@ pub fn escape_code_fences_for_display(text: &str) -> String {
 }
 /// Input and result offsets are UTF-8 byte boundaries.
 pub fn open_code_fence_span(text: &str, upto: usize) -> Option<(usize, usize)> {
-    let head = text.get(..upto)?;
+    // Python slices past the end as the whole text.
+    let head = text.get(..upto.min(text.len()))?;
     if head.matches(FENCE).count() % 2 == 0 {
         return None;
     }
@@ -30,4 +31,25 @@ pub fn ensure_closed_code_fences(text: &str) -> String {
         out.push('\x60');
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fences_open_close_and_escape() {
+        assert_eq!(escape_code_fences_for_display("a```b"), "a\\`\\`\\`b");
+        let text = "x\n```py\nprint(1)";
+        assert_eq!(open_code_fence_span(text, 5), Some((2, 7)));
+        assert_eq!(open_code_fence_span(text, 100), Some((2, 7)));
+        assert_eq!(open_code_fence_span("```a```", 7), None);
+        assert_eq!(
+            ensure_closed_code_fences("```py\ncode\n\n"),
+            "```py\ncode\n```"
+        );
+        assert_eq!(ensure_closed_code_fences("use `x"), "use `x`");
+        assert_eq!(ensure_closed_code_fences("```a```"), "```a```");
+        assert_eq!(ensure_closed_code_fences(""), "");
+    }
 }

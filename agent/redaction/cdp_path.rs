@@ -1,4 +1,4 @@
-use super::as_read::{as_read, Hide};
+use super::as_read::{as_read_checked as as_read, Hide};
 fn devtools_id(id: &str) -> bool {
     let valid = |s: &str| s.bytes().all(|b| b.is_ascii_hexdigit());
     (id.len() == 32 && valid(id))

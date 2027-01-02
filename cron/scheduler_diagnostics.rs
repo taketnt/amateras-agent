@@ -29,13 +29,17 @@ pub fn external_worker_stderr_tail(path: &Path, redactor: ErrorRedactor) -> Stri
     if text.is_empty() {
         return String::new();
     }
-    let tail = std::panic::catch_unwind(|| {
+    let failed = std::cell::Cell::new(false);
+    let tail = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         crate::agent::redaction::cut::hidden_tail(text, WORKER_STDERR_TAIL_CHARS, &|s| {
-            redactor(s).ok_or(REDACTION_FAILED)
+            redactor(s).unwrap_or_else(|| {
+                failed.set(true);
+                String::new()
+            })
         })
-    })
+    }))
     .ok()
-    .and_then(Result::ok)
+    .filter(|_| !failed.get())
     .unwrap_or_else(|| REDACTION_FAILED.into());
     let ellipsis = if text.chars().count() > WORKER_STDERR_TAIL_CHARS {
         "…"

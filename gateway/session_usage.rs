@@ -260,3 +260,71 @@ crate::native::inputs::checks! {
         context_source_is_not_null ["context_source"] ne => null,
     }
 }
+
+/// Public inputs for the same stats projection used by live usage frames.
+/// No credential or provider lookup is performed during an inspection.
+#[derive(Default)]
+pub struct UsageReading {
+    pub agent: Option<Value>,
+    pub active_subagents: usize,
+    pub anchored_tokens: Option<i64>,
+    pub carried_compressions: u64,
+    pub warm_until: Option<f64>,
+}
+
+pub fn inspection_stats(row: &Value, reading: &UsageReading) -> Value {
+    let mut stats = usage_stats(
+        reading.agent.as_ref().unwrap_or(&Value::Null),
+        reading.active_subagents,
+        reading.anchored_tokens,
+    );
+    if reading.agent.is_none() {
+        let stored = stored_stats(row);
+        for (key, value) in stored.as_object().expect("stored counters") {
+            stats[key] = value.clone();
+        }
+        if let Some(warm) = reading.warm_until.filter(|v| v.is_finite() && *v > 0.) {
+            stats["prompt_cache_warm_until"] = json!(warm);
+        }
+    }
+    // Never expose arbitrary headers or provider payloads from the agent.
+    let mut limits = json!({});
+    for key in [
+        "limit",
+        "remaining",
+        "reset",
+        "requests_limit",
+        "requests_remaining",
+        "tokens_limit",
+        "tokens_remaining",
+    ] {
+        if stats["rate_limit"][key].is_number() {
+            limits[key] = stats["rate_limit"][key].clone();
+        }
+    }
+    stats["rate_limit"] = if limits.as_object().is_some_and(|m| !m.is_empty()) {
+        limits
+    } else {
+        Value::Null
+    };
+    for key in [
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "reasoning_tokens",
+        "prompt_tokens",
+        "completion_tokens",
+        "total_tokens",
+        "api_calls",
+        "context_tokens",
+        "last_prompt_tokens",
+        "last_turn_tokens",
+    ] {
+        stats[key] = json!(n(&stats, key).max(0));
+    }
+    stats["compression_count"] = json!(reading
+        .carried_compressions
+        .max(stats["compression_count"].as_u64().unwrap_or(0)));
+    stats
+}

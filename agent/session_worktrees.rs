@@ -309,3 +309,68 @@ crate::native::inputs::fields! {
         goal,
     }
 }
+
+/// Read checkout metadata only inside the directories authorized for this
+/// session. Linked worktrees have their own HEAD and a separate common dir.
+pub fn inspected_checkout(path: &Path, roots: &[PathBuf]) -> Option<(Option<String>, PathBuf)> {
+    let allowed = |p: &Path| {
+        roots
+            .iter()
+            .any(|root| root.is_absolute() && p.starts_with(root))
+    };
+    if !path.is_absolute() || !allowed(path) || path.canonicalize().ok()? != path || !path.is_dir()
+    {
+        return None;
+    }
+    let marker = path.join(".git");
+    let metadata = fs::symlink_metadata(&marker).ok()?;
+    let dir = if metadata.is_dir() {
+        marker
+    } else if metadata.is_file() {
+        let raw = metadata_text(&marker)?;
+        let ref_path = raw.strip_prefix("gitdir:")?.trim();
+        if ref_path.is_empty() || ref_path.chars().any(char::is_control) {
+            return None;
+        }
+        let resolved = path.join(ref_path).canonicalize().ok()?;
+        if !allowed(&resolved) || !resolved.is_dir() {
+            return None;
+        }
+        resolved
+    } else {
+        return None;
+    };
+    let file = |path: &Path| {
+        let meta = fs::symlink_metadata(path).ok()?;
+        if !meta.is_file() {
+            return None;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if meta.nlink() != 1 {
+                return None;
+            }
+        }
+        metadata_text(path)
+    };
+    let head = file(&dir.join("HEAD"))?;
+    let branch = head
+        .strip_prefix("ref: refs/heads/")
+        .filter(|s| !s.is_empty() && !s.chars().any(char::is_control))
+        .map(str::to_owned);
+    let common = dir.join("commondir");
+    let repo = match fs::symlink_metadata(&common) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => path.to_owned(),
+        Ok(_) => {
+            let raw = file(&common)?;
+            let resolved = dir.join(raw).canonicalize().ok()?;
+            if !allowed(&resolved) || resolved.file_name()? != ".git" || !resolved.is_dir() {
+                return None;
+            }
+            resolved.parent()?.to_owned()
+        }
+        Err(_) => return None,
+    };
+    allowed(&repo).then_some((branch, repo))
+}

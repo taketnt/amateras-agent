@@ -162,6 +162,13 @@ impl Transport {
         if let Err(e) = self.actor.authorize("session:read", p) {
             return error(id, 4001, &e.reason);
         }
+        if crate::gateway::session_tui_ops::inspection_method(method) {
+            return match host.inspect_session(&self.actor, method, p) {
+                Ok(value) => checked(spec, id, value),
+                Err(e) if e.reason == "unknown_method" => error(id, -32601, "unknown_method"),
+                Err(e) => error(id, 4001, &e.reason),
+            };
+        }
         if method == "session.transcript" {
             return match host.stored_transcript(&self.actor, p) {
                 Ok(page)

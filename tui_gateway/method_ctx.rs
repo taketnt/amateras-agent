@@ -105,6 +105,11 @@ pub trait Handler {
             .ok_or(super::methods_browser::Failure::Unmounted)?
             .browser_manage(a, p)
     }
+    fn prompt_history(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.downstream()
+            .ok_or_else(unknown_method)?
+            .prompt_history(a, m, p)
+    }
     fn inspect_session(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
         self.downstream()
             .ok_or_else(unknown_method)?
@@ -1507,5 +1512,18 @@ impl<H: Handler, O: crate::gateway::session_tui_ops::InspectionHost> Handler
             return Err(denied());
         }
         Ok(result)
+    }
+}
+
+pub struct WithPromptHistory<'a, H, O> {
+    pub host: &'a mut H,
+    pub owner: &'a O,
+}
+impl<H: Handler, O: crate::gateway::session_prompt_history::HistoryHost> Handler
+    for WithPromptHistory<'_, H, O>
+{
+    mounted!(host);
+    fn prompt_history(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        crate::gateway::session_prompt_history::dispatch(self.owner, a, m, p)
     }
 }

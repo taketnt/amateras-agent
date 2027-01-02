@@ -295,7 +295,9 @@ impl AuthorityConnection {
             let method = text(&request["method"])?;
             let empty = json!({});
             let p = request.get("params").unwrap_or(&empty);
-            if let Some((cap, _)) = super::session_group_controls::method_spec(method) {
+            if super::session_prompt_history::history_method(method) {
+                super::session_prompt_history::authorize(self, method, p)?;
+            } else if let Some((cap, _)) = super::session_group_controls::method_spec(method) {
                 self.authorize(cap, p)?;
                 super::session_group_controls::validate(self, method, p)?;
             } else {
@@ -316,13 +318,11 @@ impl AuthorityConnection {
                     | "session.account_usage"
                     | "session.worktrees"
                     | "session.export"
-                    | "prompt.history.list"
                     | "rollback.session_diff"
                     | "session.stats" => "session:read",
                     "session.create" => "session:create",
                     "rollback.file_restore"
                     | "session.automation"
-                    | "prompt.history.add"
                     | "session.control"
                     | "session.interrupt"
                     | "session.mutate"

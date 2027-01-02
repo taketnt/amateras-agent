@@ -29,53 +29,56 @@ pub fn drain_buffered_steer(drain: impl FnOnce() -> Option<String>, into: &mut V
     }
 }
 
-pub fn may_run_steer_turns(result: &Value, kanban_task: Option<&str>) -> bool {
-    kanban_task.is_none_or(|s| s.trim_matches(super::input_sanitize::whitespace).is_empty())
+/// Follow-up turns run only after a settled turn, and never in a Kanban worker.
+pub fn may_run_steer_turns(result: &Value) -> bool {
+    std::env::var(KANBAN_TASK_ENV)
+        .unwrap_or_default()
+        .trim_matches(super::input_sanitize::whitespace)
+        .is_empty()
         && result.is_object()
         && !crate::native::json_truthy(&result["failed"])
 }
 
-pub fn report_undelivered_steers(steers: &[String], stderr: &mut impl Write) -> io::Result<()> {
+pub fn report_undelivered_steers(steers: &[String]) {
+    let mut stderr = io::stderr().lock();
     for steer in steers {
-        writeln!(
+        let _ = writeln!(
             stderr,
             "amateras: /steer not delivered (the run ended first): {steer}"
-        )?;
-        stderr.flush()?;
+        );
+        let _ = stderr.flush();
     }
-    Ok(())
 }
 
-pub trait SteerHost {
-    fn take(&mut self) -> Vec<String>;
-    /// Recheck permission for this literal message. A refusal does not consume it.
-    fn authorize(&self, literal: &str) -> bool;
-    /// Return whether a further follow-up is allowed after this turn.
-    fn run_turn(&mut self, literal: &str) -> bool;
-}
-
+/// Run handed-back steers as follow-up turns, then report any left on stderr. Returns turns run.
+/// Safer than upstream: `authorize` rechecks each literal message (a refusal reports it
+/// unsent), and `limit` never exceeds `LEFTOVER_STEER_TURN_LIMIT`.
 pub fn deliver_leftover_steers(
-    host: &mut impl SteerHost,
+    mut take: impl FnMut() -> Vec<String>,
+    mut run_turn: Option<&mut dyn FnMut(&str) -> bool>,
+    authorize: impl Fn(&str) -> bool,
     mut may_run: bool,
     limit: usize,
-    stderr: &mut impl Write,
-) -> io::Result<usize> {
+) -> usize {
     let mut ran = 0;
-    while may_run && ran < limit.min(LEFTOVER_STEER_TURN_LIMIT) {
-        let pending = host.take();
-        if pending.is_empty() {
-            return Ok(ran);
+    while let Some(run) = run_turn
+        .as_mut()
+        .filter(|_| may_run && ran < limit.min(LEFTOVER_STEER_TURN_LIMIT))
+    {
+        let steers = take();
+        if steers.is_empty() {
+            return ran;
         }
-        let literal = pending.join("\n");
-        if !host.authorize(&literal) {
-            report_undelivered_steers(&pending, stderr)?;
-            return Ok(ran);
+        let literal = steers.join("\n");
+        if !authorize(&literal) {
+            report_undelivered_steers(&steers);
+            return ran;
         }
         ran += 1;
-        may_run = host.run_turn(&literal);
+        may_run = run(&literal);
     }
-    report_undelivered_steers(&host.take(), stderr)?;
-    Ok(ran)
+    report_undelivered_steers(&take());
+    ran
 }
 
 pub(crate) const ENV_INPUTS: &[crate::hermes_cli::env_loader::Input] = {
@@ -106,49 +109,44 @@ crate::native::inputs::edits! {
 mod tests {
     use super::*;
     use serde_json::json;
-
-    struct Host(Vec<String>, Vec<String>);
-    impl SteerHost for Host {
-        fn take(&mut self) -> Vec<String> {
-            std::mem::take(&mut self.0)
-        }
-        fn authorize(&self, _: &str) -> bool {
-            true
-        }
-        fn run_turn(&mut self, text: &str) -> bool {
-            self.1.push(text.into());
-            self.0.push("left".into());
-            true
-        }
-    }
+    use std::cell::RefCell;
 
     #[test]
     fn failed_turn_does_not_accept_followups() {
-        assert!(!may_run_steer_turns(
-            &serde_json::json!({"failed":"error"}),
-            None
-        ));
+        assert!(!may_run_steer_turns(&json!({"failed": "error"})));
+        assert!(!may_run_steer_turns(&json!("done")));
         let mut pending = vec![];
-        pop_pending_steer(
-            &mut serde_json::json!({"pending_steer":"\u{1f}"}),
-            &mut pending,
-        );
+        pop_pending_steer(&mut json!({"pending_steer": "\u{1f}"}), &mut pending);
         drain_buffered_steer(|| Some("\u{1c}".into()), &mut pending);
         assert!(pending.is_empty());
     }
 
     #[test]
     fn preserve_unplaced_messages_and_limit_authorized_turns() {
-        let mut result = json!({"pending_steer":"  first"});
-        let mut host = Host(vec![], vec![]);
-        pop_pending_steer(&mut result, &mut host.0);
+        let mut result = json!({"pending_steer": "  first"});
+        let queue = RefCell::new(vec![]);
+        pop_pending_steer(&mut result, &mut queue.borrow_mut());
         assert!(result.get("pending_steer").is_none());
-        drain_buffered_steer(|| Some("second".into()), &mut host.0);
-        assert!(!may_run_steer_turns(&result, Some("task")));
-        let mut out = vec![];
-        let count = deliver_leftover_steers(&mut host, true, 99, &mut out).unwrap();
-        assert_eq!(count, 3);
-        assert_eq!(host.1[0], "  first\nsecond");
-        assert!(String::from_utf8(out).unwrap().ends_with("left\n"));
+        drain_buffered_steer(|| Some("second".into()), &mut queue.borrow_mut());
+        let take = || std::mem::take(&mut *queue.borrow_mut());
+        let mut sent = vec![];
+        let mut run = |text: &str| {
+            sent.push(text.to_owned());
+            queue.borrow_mut().push("left".into());
+            true
+        };
+        assert_eq!(
+            deliver_leftover_steers(take, Some(&mut run), |_| true, true, 99),
+            3
+        );
+        assert_eq!(sent[0], "  first\nsecond");
+        assert!(queue.borrow().is_empty());
+        queue.borrow_mut().push("held".into());
+        assert_eq!(deliver_leftover_steers(take, None, |_| true, true, 3), 0);
+        queue.borrow_mut().push("refused".into());
+        assert_eq!(
+            deliver_leftover_steers(take, Some(&mut |_: &str| true), |_| false, true, 3),
+            0
+        );
     }
 }

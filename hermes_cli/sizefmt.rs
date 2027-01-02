@@ -1,7 +1,9 @@
 use serde_json::Value;
 
 fn parse_size(text: &str) -> Option<f64> {
-    let text = super::input_sanitize::normalize_digits(text.trim());
+    let text = super::input_sanitize::normalize_digits(
+        text.trim_matches(super::input_sanitize::whitespace),
+    );
     if !text.contains('_') {
         return text.parse().ok();
     }
@@ -22,9 +24,20 @@ pub fn format_bytes(n: &Value) -> String {
         Value::Bool(v) => Some(if *v { 1.0 } else { 0.0 }),
         _ => n.as_f64(),
     };
-    let Some(mut size) = number.filter(|s| s.is_finite()) else {
+    let Some(mut size) = number else {
         return "?".into();
     };
+    // float() yields inf and nan; both fall through to the TB branch. `int(-inf)` raises
+    // OverflowError upstream, which a display call site cannot surface, so it stays "?".
+    if size.is_nan() {
+        return "nan TB".into();
+    }
+    if size == f64::INFINITY {
+        return "inf TB".into();
+    }
+    if size == f64::NEG_INFINITY {
+        return "?".into();
+    }
     if size < 1024.0 {
         return if size.abs() < 1.0 {
             "0 B".into()
@@ -62,5 +75,13 @@ mod tests {
         assert_eq!(format_bytes(&json!(1024)), "1.0 KB");
         assert_eq!(format_bytes(&json!(1234567)), "1.2 MB");
         assert_eq!(format_bytes(&Value::Null), "?");
+        assert_eq!(format_bytes(&json!("inf")), "inf TB");
+        assert_eq!(format_bytes(&json!(" 1e400 ")), "inf TB");
+        assert_eq!(format_bytes(&json!("nan")), "nan TB");
+        assert_eq!(format_bytes(&json!("\u{1f}2048\u{1c}")), "2.0 KB");
+        assert_eq!(format_bytes(&json!("-inf")), "?");
+        assert_eq!(format_bytes(&json!(true)), "1 B");
+        assert_eq!(format_bytes(&json!(-5)), "-5 B");
+        assert_eq!(format_bytes(&json!([1])), "?");
     }
 }

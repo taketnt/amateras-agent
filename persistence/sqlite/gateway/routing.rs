@@ -166,6 +166,50 @@ impl SQLiteRoutingRepository {
         Ok(result)
     }
 }
+// Keep sidebar and recovery selection identical, including reset barriers.
+const PEER_QUERY: &str = "SELECT s.id,(s.row_count>0 OR EXISTS(SELECT 1 FROM messages WHERE session_id=s.id)) AS populated
+                    FROM sessions s WHERE s.source=?1 AND (s.ended_at IS NULL OR s.end_reason IN
+                    ('agent_close','ws_orphan_reap','superseded_by_resume','startup_orphan_reap') OR s.handoff_state='completed')
+                    AND CASE WHEN json_valid(s.model_config) THEN json_extract(s.model_config,'$._delegate_from') IS NULL ELSE 1 END
+                    AND CASE WHEN ?2 THEN s.session_key=?3 ELSE populated AND COALESCE(s.profile_name,?8)=?8 AND
+                        COALESCE(s.user_id,'')=COALESCE(?4,'') AND COALESCE(s.chat_id,'')=COALESCE(?5,'')
+                        AND COALESCE(s.chat_type,'')=COALESCE(?6,'') AND COALESCE(s.thread_id,'')=COALESCE(?7,'') END
+                    AND NOT EXISTS(SELECT 1 FROM sessions b WHERE b.source=s.source AND
+                        CASE WHEN ?2 THEN b.session_key=s.session_key ELSE COALESCE(b.user_id,'')=COALESCE(s.user_id,'')
+                        AND COALESCE(b.chat_id,'')=COALESCE(s.chat_id,'') AND COALESCE(b.chat_type,'')=COALESCE(s.chat_type,'')
+                        AND COALESCE(b.thread_id,'')=COALESCE(s.thread_id,'') AND COALESCE(b.profile_name,?8)=?8 END
+                        AND b.end_reason IN ('session_reset','session_switch','idle','daily','suspended','resume_pending_expired')
+                        AND b.ended_at>COALESCE(s.last_activity_at,s.started_at))
+                    ORDER BY populated DESC,COALESCE(s.last_activity_at,s.started_at) DESC LIMIT 1";
+
+/// Key-only branch of latest_session_for_peer for a caller's read snapshot.
+/// This avoids decoding the conversation body or acquiring a second connection.
+pub(crate) fn latest_route_id(
+    db: &Connection,
+    profile: &str,
+    source: &str,
+    key: &str,
+) -> rusqlite::Result<Option<String>> {
+    if key.is_empty() {
+        return Ok(None);
+    }
+    db.prepare_cached(PEER_QUERY)?
+        .query_row(
+            params![
+                source,
+                true,
+                key,
+                rusqlite::types::Null,
+                rusqlite::types::Null,
+                rusqlite::types::Null,
+                rusqlite::types::Null,
+                profile
+            ],
+            |row| row.get(0),
+        )
+        .optional()
+}
+
 impl RoutingRepository for SQLiteRoutingRepository {
     fn upsert_routing_entry(&self, key: &str, entry: &str, scope: &str) -> RoutingResult<()> {
         self.with(true, |tx| {
@@ -260,26 +304,23 @@ impl RoutingRepository for SQLiteRoutingRepository {
         let Some(key) = key.filter(|s| !s.is_empty()) else {
             return Ok(None);
         };
-        self.with(false,|tx|{
-            for by_key in [true,false] {
-                if !by_key && (chat.is_none() || kind.is_none()){break;}
-                let row:Option<(String,bool)>=tx.query_row("SELECT s.id,(s.row_count>0 OR EXISTS(SELECT 1 FROM messages WHERE session_id=s.id)) AS populated
-                    FROM sessions s WHERE s.source=?1 AND (s.ended_at IS NULL OR s.end_reason IN
-                    ('agent_close','ws_orphan_reap','superseded_by_resume','startup_orphan_reap') OR s.handoff_state='completed')
-                    AND CASE WHEN json_valid(s.model_config) THEN json_extract(s.model_config,'$._delegate_from') IS NULL ELSE 1 END
-                    AND CASE WHEN ?2 THEN s.session_key=?3 ELSE populated AND COALESCE(s.profile_name,?8)=?8 AND
-                        COALESCE(s.user_id,'')=COALESCE(?4,'') AND COALESCE(s.chat_id,'')=COALESCE(?5,'')
-                        AND COALESCE(s.chat_type,'')=COALESCE(?6,'') AND COALESCE(s.thread_id,'')=COALESCE(?7,'') END
-                    AND NOT EXISTS(SELECT 1 FROM sessions b WHERE b.source=s.source AND
-                        CASE WHEN ?2 THEN b.session_key=s.session_key ELSE COALESCE(b.user_id,'')=COALESCE(s.user_id,'')
-                        AND COALESCE(b.chat_id,'')=COALESCE(s.chat_id,'') AND COALESCE(b.chat_type,'')=COALESCE(s.chat_type,'')
-                        AND COALESCE(b.thread_id,'')=COALESCE(s.thread_id,'') AND COALESCE(b.profile_name,?8)=?8 END
-                        AND b.end_reason IN ('session_reset','session_switch','idle','daily','suspended','resume_pending_expired')
-                        AND b.ended_at>COALESCE(s.last_activity_at,s.started_at))
-                    ORDER BY populated DESC,COALESCE(s.last_activity_at,s.started_at) DESC LIMIT 1",
-                    params![source,by_key,key,user,chat,kind,thread,self.profile],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
-                if let Some((id,has_messages))=row {
-                    return Ok(get_session(tx,&id)?.map(|v|RecoveredPeerSession{session:record(&v),has_messages}));
+        self.with(false, |tx| {
+            for by_key in [true, false] {
+                if !by_key && (chat.is_none() || kind.is_none()) {
+                    break;
+                }
+                let row: Option<(String, bool)> = tx
+                    .query_row(
+                        PEER_QUERY,
+                        params![source, by_key, key, user, chat, kind, thread, self.profile],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                if let Some((id, has_messages)) = row {
+                    return Ok(get_session(tx, &id)?.map(|v| RecoveredPeerSession {
+                        session: record(&v),
+                        has_messages,
+                    }));
                 }
             }
             Ok(None)

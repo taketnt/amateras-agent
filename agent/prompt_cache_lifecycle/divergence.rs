@@ -10,8 +10,25 @@ pub const PIECE_KEYS: [&str; 8] = [
     "messages",
     "input",
 ];
+const HEAD_KEYS: [(&str, &str); 4] = [
+    ("tools", "tools"),
+    ("toolConfig", "tools"),
+    ("system", "system"),
+    ("instructions", "system"),
+];
+const BODY_KEYS: [&str; 2] = ["messages", "input"];
+const ITEM_KINDS: [(&str, &str); 8] = [
+    ("system", "system"),
+    ("developer", "system"),
+    ("user", "user"),
+    ("assistant", "assistant"),
+    ("tool", "tool"),
+    ("function_call", "assistant"),
+    ("reasoning", "assistant"),
+    ("function_call_output", "tool"),
+];
 pub type Pieces = Vec<(&'static str, [u8; 16])>;
-fn marker(k: &str, v: &Value) -> bool {
+fn is_marker(k: &str, v: &Value) -> bool {
     v.is_object()
         && ((k == "cache_control" && v["type"] == "ephemeral")
             || (k == "cachePoint" && v.get("type").is_some()))
@@ -21,7 +38,7 @@ fn rendered(v: &Value) -> Value {
         Value::Object(o) => {
             let mut obj: serde_json::Map<String, Value> = o
                 .iter()
-                .filter(|(k, x)| !marker(k, x))
+                .filter(|(k, x)| !is_marker(k, x))
                 .map(|(k, x)| (k.clone(), rendered(x)))
                 .collect();
             if let Some([part]) = obj
@@ -43,7 +60,7 @@ fn rendered(v: &Value) -> Value {
             a.iter()
                 .filter(|x| {
                     !x.as_object()
-                        .is_some_and(|m| !m.is_empty() && m.iter().all(|(k, v)| marker(k, v)))
+                        .is_some_and(|m| !m.is_empty() && m.iter().all(|(k, v)| is_marker(k, v)))
                 })
                 .map(rendered)
                 .collect(),
@@ -54,18 +71,16 @@ fn rendered(v: &Value) -> Value {
 fn digest(v: &Value) -> [u8; 16] {
     blake2b_128(rendered(v).to_string().as_bytes())
 }
-fn kind(item: &Value) -> &'static str {
-    match item["role"]
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .or_else(|| item["type"].as_str())
-    {
-        Some("developer" | "system") => "system",
-        Some("user") => "user",
-        Some("assistant" | "reasoning" | "function_call") => "assistant",
-        Some("tool" | "function_call_output") => "tool",
-        _ => "other",
-    }
+fn item_kind(item: &Value) -> &'static str {
+    // `role or type`: a truthy role wins even when it is not a string.
+    let kind = if present(&item["role"]) {
+        &item["role"]
+    } else {
+        &item["type"]
+    };
+    kind.as_str()
+        .and_then(|k| ITEM_KINDS.iter().find(|(raw, _)| *raw == k))
+        .map_or("other", |(_, mapped)| mapped)
 }
 fn present(v: &Value) -> bool {
     match v {
@@ -86,19 +101,14 @@ pub fn request_pieces(api: &Value) -> Pieces {
             &api["modelId"]
         }),
     )];
-    for (field, label) in [
-        ("tools", "tools"),
-        ("toolConfig", "tools"),
-        ("system", "system"),
-        ("instructions", "system"),
-    ] {
+    for (field, label) in HEAD_KEYS {
         if present(&api[field]) {
             pieces.push((label, digest(&api[field])));
         }
     }
-    for field in ["messages", "input"] {
+    for field in BODY_KEYS {
         if let Some(items) = api[field].as_array() {
-            pieces.extend(items.iter().map(|item| (kind(item), digest(item))));
+            pieces.extend(items.iter().map(|item| (item_kind(item), digest(item))));
         }
     }
     pieces
@@ -263,5 +273,30 @@ crate::native::inputs::assign! {
 crate::native::inputs::checks! {
     Value {
         type_is_ephemeral ["type"] eq => "ephemeral",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn breakpoints_and_key_order_keep_the_prefix() {
+        let before = json!({"model": "m", "system": "s", "messages": [
+            {"role": "user", "content": "hi"}, {"type": "function_call", "name": "f"}]});
+        let after = json!({"messages": [
+            {"content": [{"type": "text", "text": "hi", "cache_control": {"type": "ephemeral"}}], "role": "user"},
+            {"name": "f", "type": "function_call"}, {"role": 1, "type": "tool"}], "system": "s", "model": "m"});
+        let (prior, next) = (request_pieces(&before), request_pieces(&after));
+        let kinds: Vec<_> = next.iter().map(|p| p.0).collect();
+        assert_eq!(kinds, ["model", "system", "user", "assistant", "other"]);
+        assert_eq!(diverged_at(Some(&prior), &next), "none");
+        assert_eq!(diverged_at(Some(&next), &prior), "truncated");
+        assert_eq!(diverged_at(None, &next), "unknown");
+        let changed = request_pieces(&json!({"model": "m", "system": "t"}));
+        assert_eq!(diverged_at(Some(&prior), &changed), "system");
+        assert!(is_marker("cachePoint", &json!({"type": "default"})));
+        assert!(!is_marker("cache_control", &json!({"type": "other"})));
     }
 }

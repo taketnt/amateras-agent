@@ -2935,6 +2935,8 @@ pub use hermes_platform as amateras_platform;
 pub mod tui_gateway {
     pub mod command_discovery;
     pub mod connection_capabilities;
+    pub mod connector_payload;
+    pub mod connector_refusals;
     pub mod event_replay;
     pub mod mcp_oauth_sessions;
     pub mod mcp_rpc_helpers;
@@ -2943,6 +2945,7 @@ pub mod tui_gateway {
     pub mod methods_complete_helpers;
     pub mod methods_config;
     pub mod methods_config_set;
+    pub mod methods_connectors;
     pub mod methods_connectors_account;
     pub mod methods_plugin_catalog;
     pub mod methods_projects;

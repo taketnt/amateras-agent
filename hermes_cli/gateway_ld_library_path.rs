@@ -18,7 +18,7 @@ fn normalized(path: &str) -> String {
     format!("{prefix}{}", parts.join("/"))
 }
 
-pub fn is_appimage_mount_path(path: &str, tmpdir: Option<&str>) -> bool {
+pub fn is_appimage_mount_path(path: &str) -> bool {
     if !path.starts_with('/') {
         return false;
     }
@@ -29,23 +29,24 @@ pub fn is_appimage_mount_path(path: &str, tmpdir: Option<&str>) -> bool {
     !rest.is_empty()
         && !parent.is_empty()
         && (matches!(parent, "/tmp" | "/var/tmp")
-            || tmpdir.is_some_and(|dir| dir.starts_with('/') && normalized(dir) == parent))
+            || std::env::var("TMPDIR")
+                .is_ok_and(|dir| dir.starts_with('/') && normalized(&dir) == parent))
+}
+
+fn durable_components(raw: &str) -> Vec<String> {
+    raw.split(':')
+        .filter(|p| !p.is_empty() && !is_appimage_mount_path(p))
+        .map(str::to_owned)
+        .collect()
 }
 
 pub fn durable_ld_library_path(
-    env: &str,
-    tmpdir: Option<&str>,
-    installed: impl FnOnce() -> String,
+    env_value: &str,
+    installed_value: impl FnOnce() -> String,
 ) -> Vec<String> {
-    let durable = |raw: &str| {
-        raw.split(':')
-            .filter(|p| !p.is_empty() && !is_appimage_mount_path(p, tmpdir))
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
-    };
-    let current = durable(env);
+    let current = durable_components(env_value);
     if current.is_empty() {
-        durable(&installed())
+        durable_components(&installed_value())
     } else {
         current
     }
@@ -62,13 +63,16 @@ mod tests {
 
     #[test]
     fn transient_only_env_falls_back_to_installed() {
-        let paths = durable_ld_library_path(
-            "/tmp/../tmp/.mount_app/lib::/custom/.mount_A",
-            Some("/custom/"),
-            || "/var/tmp/.mount_X/lib:/cuda/lib".into(),
-        );
+        let paths = durable_ld_library_path("/tmp/../tmp/.mount_app/lib::/tmp/.mount_A", || {
+            "/var/tmp/.mount_X/lib:/cuda/lib".into()
+        });
         assert_eq!(paths, ["/cuda/lib"]);
-        let keep = durable_ld_library_path("relative:/tmp/nested/.mount_X", None, || panic!());
+        let keep = durable_ld_library_path("relative:/tmp/nested/.mount_X", || panic!());
+        // TMPDIR is read from the process environment, as upstream does.
+        if let Some(dir) = std::env::var("TMPDIR").ok().filter(|d| d.starts_with('/')) {
+            assert!(is_appimage_mount_path(&format!("{dir}/.mount_Y/lib")));
+        }
+        assert!(!is_appimage_mount_path("/home/.mount_Y"));
         assert_eq!(keep, ["relative", "/tmp/nested/.mount_X"]);
     }
 }

@@ -80,3 +80,23 @@ pub fn copy_init_params(input: &serde_json::Value) -> serde_json::Value {
     }
     serde_json::Value::Object(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parameter_groups_keep_upstream_order() {
+        assert_eq!(
+            (
+                PASSTHROUGH_PARAMS.len(),
+                GATEWAY_IDENTITY_PARAMS.len(),
+                CALLBACK_PARAMS.len()
+            ),
+            (26, 8, 24)
+        );
+        assert_eq!(PASSTHROUGH_PARAMS[0], "model");
+        assert_eq!(GATEWAY_IDENTITY_PARAMS[7], "gateway_session_key");
+        assert_eq!(CALLBACK_PARAMS[23], "tool_gen_callback");
+    }
+}

@@ -37,3 +37,21 @@ impl From<SessionId> for crate::persistence::core::identity::SessionId {
         Self(s.0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_wrap_the_wire_string() {
+        let id = TurnId::from("t-1");
+        assert_eq!(id.to_string(), "t-1");
+        assert_eq!(id.as_ref(), "t-1");
+        assert_eq!(
+            SessionKey::from(String::from("agent:main:x")).0,
+            "agent:main:x"
+        );
+        let stored = crate::persistence::core::identity::SessionId("s".into());
+        assert_eq!(SessionId::from(stored).0, "s");
+    }
+}

@@ -4,10 +4,14 @@ use std::{collections::BTreeSet, fs, path::PathBuf};
 
 pub const TRANSCRIPT_SUFFIXES: [&str; 2] = [".json", ".jsonl"];
 pub const REQUEST_DUMP_PATTERN: &str = "request_dump_{session_id}_*.json";
+const DUMP_PREFIX: &str = "request_dump_";
+const DUMP_SUFFIX: &str = ".json";
+
+/// True when `REQUEST_DUMP_PATTERN` matches *name* for an id in *ids*, literally.
 fn is_dump_of(name: &str, ids: &BTreeSet<&str>) -> bool {
     let Some(body) = name
-        .strip_prefix("request_dump_")
-        .and_then(|s| s.strip_suffix(".json"))
+        .strip_prefix(DUMP_PREFIX)
+        .and_then(|s| s.strip_suffix(DUMP_SUFFIX))
     else {
         return false;
     };
@@ -18,42 +22,56 @@ pub struct SessionArtifacts {
     pub transcript_dir: PathBuf,
 }
 impl SessionArtifacts {
-    fn paths(&self, ids: BTreeSet<&str>) -> Vec<PathBuf> {
-        let mut paths = Vec::new();
-        if ids.is_empty() {
-            return paths;
-        }
-        for id in &ids {
-            for suffix in TRANSCRIPT_SUFFIXES {
-                paths.push(self.transcript_dir.join(format!("{id}{suffix}")))
-            }
-            paths.push(self.transcript_dir.join(format!("session_{id}.json")))
-        }
-        let offset = paths.len();
-        if let Ok(entries) = fs::read_dir(&self.transcript_dir) {
-            for entry in entries.flatten() {
-                if entry
-                    .file_name()
-                    .to_str()
-                    .is_some_and(|s| is_dump_of(s, &ids))
-                {
-                    paths.push(entry.path())
-                }
-            }
-        }
-        paths[offset..].sort();
+    fn fixed_paths(&self, sid: &str) -> Vec<PathBuf> {
+        let mut paths: Vec<_> = TRANSCRIPT_SUFFIXES
+            .iter()
+            .map(|suffix| self.transcript_dir.join(format!("{sid}{suffix}")))
+            .collect();
+        paths.push(self.transcript_dir.join(format!("session_{sid}.json")));
         paths
     }
-    pub fn paths_for(&self, id: &SessionId) -> Vec<PathBuf> {
-        self.paths(valid_ids(std::iter::once(id)))
+    /// Existing request dumps of any id in *ids*, from one directory listing.
+    fn request_dumps(&self, ids: &BTreeSet<&str>) -> Vec<PathBuf> {
+        let Ok(entries) = fs::read_dir(&self.transcript_dir) else {
+            return Vec::new();
+        };
+        let mut dumps: Vec<_> = entries
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(|s| is_dump_of(s, ids))
+            })
+            .map(|entry| self.transcript_dir.join(entry.file_name()))
+            .collect();
+        dumps.sort();
+        dumps
     }
+    /// Existing request dumps plus the three transcript and snapshot paths whether or not they exist.
+    pub fn paths_for(&self, id: &SessionId) -> Vec<PathBuf> {
+        let ids = valid_ids(std::iter::once(id));
+        let mut paths: Vec<_> = ids.iter().flat_map(|sid| self.fixed_paths(sid)).collect();
+        paths.extend(self.request_dumps(&ids));
+        paths
+    }
+    /// Unlink every artifact of every id, best-effort: missing files and errors are ignored.
     pub fn remove_for<'a>(&self, ids: impl IntoIterator<Item = &'a SessionId>) {
-        for path in self.paths(valid_ids(ids)) {
+        let ids = valid_ids(ids);
+        if ids.is_empty() {
+            return;
+        }
+        let fixed = ids.iter().flat_map(|sid| self.fixed_paths(sid));
+        for path in fixed
+            .collect::<Vec<_>>()
+            .into_iter()
+            .chain(self.request_dumps(&ids))
+        {
             let _ = fs::remove_file(path);
         }
     }
 }
-// IDs are untrusted when importing transcripts. Never interpret them as paths.
+// Safer than upstream: IDs are untrusted when importing transcripts. Never interpret them as paths.
 fn valid_ids<'a>(ids: impl IntoIterator<Item = &'a SessionId>) -> BTreeSet<&'a str> {
     ids.into_iter()
         .map(|id| id.0.as_str())

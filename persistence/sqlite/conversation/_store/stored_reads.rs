@@ -78,24 +78,29 @@ pub fn transcript_handoff_rows(
             rows.extend(stored_rows(db, sid)?);
         }
         rows.sort_by_key(id);
+        // Walk the store once. A handoff belongs to the first displayed
+        // occurrence of its UID at or after that handoff, never a prior copy.
+        let wanted: HashSet<_> = shown.iter().copied().collect();
+        let mut pending: HashMap<String, Vec<Value>> = HashMap::new();
         let mut found = HashMap::new();
-        for k in shown {
-            let Some(target) = rows.iter().find(|r| id(r) == Some(*k)) else {
-                continue;
-            };
-            let matches: Vec<_> = rows
-                .iter()
-                .filter(|r| {
-                    handoff(r)
-                        && (id(r) == Some(*k)
-                            || (id(r).is_some_and(|v| v < *k)
-                                && uid(target).is_some()
-                                && uid(target) == uid(r)))
-                })
-                .cloned()
-                .collect();
-            if !matches.is_empty() {
-                found.insert(*k, matches);
+        for row in rows {
+            let Some(k) = id(&row) else { continue };
+            let key = uid(&row).map(str::to_owned);
+            if wanted.contains(&k) {
+                let mut matches = key
+                    .as_ref()
+                    .and_then(|u| pending.remove(u))
+                    .unwrap_or_default();
+                if handoff(&row) {
+                    matches.push(row);
+                }
+                if !matches.is_empty() {
+                    found.insert(k, matches);
+                }
+            } else if let Some(u) = key {
+                if handoff(&row) {
+                    pending.entry(u).or_default().push(row);
+                }
             }
         }
         Ok(found)

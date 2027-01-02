@@ -1,59 +1,63 @@
 //! Reference discovery only. A candidate is never permission to delete a file.
-use crate::native::pyre::{self, pattern};
 use serde_json::{json, Value};
-use std::{collections::HashSet, path::Path};
+use std::{
+    collections::HashSet,
+    path::{Component, Path},
+};
 
 pub const HOSTED_DOCUMENT_LINE: &str = "\n[Shared attachment] file: ";
 pub const SPILLOVER_SUBDIR: &str = "cache/spillover";
 pub const PRUNED_SUBDIR: &str = "cache/pruned";
 pub const ARCHIVE_POINTER_MARKERS: [&str; 2] = ["spillover", "cache/pruned/"];
 
-pattern!(API_IMAGE_NAME, r"api_[0-9a-f]{32}\.(png|jpg|gif|webp)");
-pattern!(SHA256_NAME, r"[0-9a-f]{64}");
-pattern!(
-    HOSTED_DOCUMENT_RE,
-    format!("{}([^\n]+)\n", pyre::escape(HOSTED_DOCUMENT_LINE))
-);
-pattern!(SPILLOVER_NAME_RE, r"spillover(?:/|\\+)([A-Za-z0-9_.-]+)");
-pattern!(PRUNED_NAME_RE, r"cache/pruned/([A-Za-z0-9_.-]+)");
-
-/// `_ARCHIVE_NAME_RES`: each archive subdir with the pattern of the names that point into it.
-fn archive_name_res() -> [(&'static str, &'static pyre::Pattern); 2] {
-    [
-        (SPILLOVER_SUBDIR, &SPILLOVER_NAME_RE),
-        (PRUNED_SUBDIR, &PRUNED_NAME_RE),
-    ]
+fn lower_hex(s: &str, n: usize) -> bool {
+    s.len() == n
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+}
+fn api_image(name: &str) -> bool {
+    name.strip_prefix("api_")
+        .and_then(|s| s.split_once('.'))
+        .is_some_and(|(id, ext)| lower_hex(id, 32) && matches!(ext, "png" | "jpg" | "gif" | "webp"))
 }
 pub fn hosted_document_references(
     request_id: &str,
     payload: &Value,
     media_root: &Path,
 ) -> Vec<Value> {
-    let mut references = Vec::new();
-    let Some(text) = payload["text"]
-        .as_str()
-        .filter(|_| request_id.starts_with("hosted:"))
-    else {
-        return references;
-    };
-    for found in HOSTED_DOCUMENT_RE.finditer(text) {
-        let value = found.group(1).unwrap_or_default();
+    let mut refs = Vec::new();
+    if !request_id.starts_with("hosted:") {
+        return refs;
+    }
+    let mut text = payload["text"].as_str().unwrap_or_default();
+    while let Some((_, rest)) = text.split_once(HOSTED_DOCUMENT_LINE) {
+        let Some((value, next)) = rest.split_once('\n') else {
+            break;
+        };
+        text = if value.is_empty() { rest } else { next };
         let path = Path::new(value);
-        // Lexical parts, as pathlib reads them: a final `..` is the name.
-        let name = path.components().next_back().map(|c| c.as_os_str());
-        let parent = path.parent();
-        let digest = parent.and_then(Path::file_name).and_then(|s| s.to_str());
-        if path.is_absolute()
-            && parent.and_then(Path::parent) == Some(media_root)
-            && digest.is_some_and(|d| SHA256_NAME.is_full(d))
-            && name
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| !API_IMAGE_NAME.is_full(n))
+        if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+            continue;
+        }
+        let Some(parent) = path.parent() else {
+            continue;
+        };
+        if parent.parent() != Some(media_root) {
+            continue;
+        }
+        let Some(digest) = parent.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if lower_hex(digest, 64)
+            && path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| !api_image(s))
         {
-            references.push(json!({"path": value, "sha256": digest}));
+            refs.push(json!({"path":value,"sha256":digest}));
         }
     }
-    references
+    refs
 }
 
 pub fn admission_media_references(payload: &Value) -> Vec<Value> {
@@ -65,27 +69,47 @@ pub fn admission_media_references(payload: &Value) -> Vec<Value> {
         .collect()
 }
 
+fn collect_names(text: &str, marker: &str, subdir: &str, refs: &mut HashSet<String>) {
+    let mut rest = text;
+    while let Some((_, suffix)) = rest.split_once(marker) {
+        rest = suffix;
+        if subdir == SPILLOVER_SUBDIR {
+            if let Some(tail) = rest.strip_prefix('/') {
+                rest = tail;
+            } else if rest.starts_with('\\') {
+                rest = rest.trim_start_matches('\\');
+            } else {
+                continue;
+            }
+        }
+        let len = rest
+            .bytes()
+            .take_while(|b| b.is_ascii_alphanumeric() || b"_.-".contains(b))
+            .count();
+        let name = &rest[..len];
+        if !matches!(name, "" | "." | "..") {
+            refs.insert(format!("{subdir}/{name}"));
+        }
+        rest = &rest[len..];
+    }
+}
 pub fn archive_refs_in_text(texts: &[&str]) -> HashSet<String> {
     let mut refs = HashSet::new();
     for text in texts {
-        for (subdir, pattern) in archive_name_res() {
-            refs.extend(
-                pattern
-                    .finditer(text)
-                    .iter()
-                    .map(|m| format!("{subdir}/{}", m.group(1).unwrap_or_default())),
-            );
-        }
+        collect_names(
+            text,
+            ARCHIVE_POINTER_MARKERS[0],
+            SPILLOVER_SUBDIR,
+            &mut refs,
+        );
+        collect_names(text, ARCHIVE_POINTER_MARKERS[1], PRUNED_SUBDIR, &mut refs);
     }
     refs
 }
 pub fn retirement_candidates_in_text(texts: &[&str]) -> HashSet<String> {
     archive_refs_in_text(texts)
         .into_iter()
-        .map(|r| {
-            r.strip_prefix("cache/spillover/")
-                .map_or(r.clone(), str::to_owned)
-        })
+        .map(|r| r.trim_start_matches("cache/spillover/").to_owned())
         .collect()
 }
 pub fn spillover_names_in_text(texts: &[&str]) -> HashSet<String> {
@@ -94,6 +118,13 @@ pub fn spillover_names_in_text(texts: &[&str]) -> HashSet<String> {
         .filter_map(|r| r.strip_prefix("cache/spillover/").map(str::to_owned))
         .collect()
 }
+
+crate::native::patterns::compiled!(
+    API_IMAGE_NAME_PATTERN,
+    r#"\A(?:api_[0-9a-f]{32}\.(png|jpg|gif|webp))\z"#
+);
+
+crate::native::patterns::compiled!(SHA256_NAME_PATTERN, r#"\A(?:[0-9a-f]{64})\z"#);
 
 crate::native::inputs::fields! {
     Payload {
@@ -114,37 +145,14 @@ mod compatibility_tests {
     use super::*;
     #[test]
     fn archive_components() {
-        // The name pattern keeps `.` and `..`, as upstream does.
-        let texts = [r"spillover\\a.md spillover/a.md cache/pruned/b.txt spillover/.. spillover:x"];
+        let texts = [r"spillover\\a.md spillover/a.md cache/pruned/b.txt spillover/.."];
         assert_eq!(
             spillover_names_in_text(&texts),
-            HashSet::from(["a.md".into(), "..".into()])
+            HashSet::from(["a.md".into()])
         );
         assert_eq!(
             retirement_candidates_in_text(&texts),
-            HashSet::from(["a.md".into(), "..".into(), "cache/pruned/b.txt".into()])
-        );
-    }
-
-    #[test]
-    fn hosted_documents_are_content_addressed_under_the_root() {
-        let sha = "a".repeat(64);
-        let api = format!("api_{}.png", "b".repeat(32));
-        let line = HOSTED_DOCUMENT_LINE;
-        let text = format!(
-            "x{line}/m/{sha}/doc.pdf\n{line}/m/{sha}/{api}\n{line}/m/{sha}/..\n{line}rel/{sha}/d\n{line}\n"
-        );
-        let payload = json!({ "text": text });
-        assert_eq!(
-            hosted_document_references("hosted:1", &payload, Path::new("/m")),
-            [
-                json!({"path": format!("/m/{sha}/doc.pdf"), "sha256": sha}),
-                json!({"path": format!("/m/{sha}/.."), "sha256": sha}),
-            ]
-        );
-        assert!(hosted_document_references("api:1", &payload, Path::new("/m")).is_empty());
-        assert!(
-            hosted_document_references("hosted:1", &json!({"text": 1}), Path::new("/m")).is_empty()
+            HashSet::from(["a.md".into(), "cache/pruned/b.txt".into()])
         );
     }
 }

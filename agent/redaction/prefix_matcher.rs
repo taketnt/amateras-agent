@@ -65,44 +65,6 @@ pub const BUILTIN_PREFIXES: &[(&str, usize)] = &[
     ("glc_eyJ", 29),
     ("pk-lf-", 8),
 ];
-pub fn last_char_class(pattern: &str) -> Option<&str> {
-    let mut chars = pattern.char_indices().peekable();
-    let mut last = None;
-    while let Some((i, c)) = chars.next() {
-        if c == '\\' {
-            chars.next();
-            continue;
-        }
-        if c != '[' {
-            continue;
-        }
-        if matches!(chars.peek(), Some((_, '^'))) {
-            chars.next();
-        }
-        if matches!(chars.peek(), Some((_, ']'))) {
-            chars.next();
-        }
-        loop {
-            let (j, next) = chars.next()?;
-            if next == '\\' {
-                chars.next();
-            }
-            if next == ']' {
-                last = Some(&pattern[i..=j]);
-                break;
-            }
-        }
-    }
-    last
-}
-pub fn trailing_guard(pattern: &str) -> &'static str {
-    match last_char_class(pattern) {
-        Some("[A-Za-z0-9]" | "[A-Z0-9]" | "[A-Za-z0-9+/]" | "[\\s.,]") => "(?![A-Za-z0-9])",
-        Some("[A-Za-z0-9_]") => "(?![A-Za-z0-9_])",
-        Some("[A-Za-z0-9-]" | "[A-Za-z0-9%+/=-]" | "[A-Za-z0-9\\-]") => "(?![A-Za-z0-9-])",
-        _ => "(?![A-Za-z0-9_-])",
-    }
-}
 /// Plugins supply literal prefixes, never unevaluated regular expressions.
 pub fn mask_prefixes(text: &str, plugin_prefixes: &[&str]) -> Result<String, &'static str> {
     if plugin_prefixes.iter().any(|s| {
@@ -139,4 +101,129 @@ fn glued_and_unknown() {
     );
     assert!(mask_prefixes("value", &["arbitrary.*"]).is_err());
     assert_eq!(trailing_guard("ghp_[A-Za-z0-9]{10,}"), "(?![A-Za-z0-9])");
+}
+
+use crate::native::pyre::{self, Pattern};
+
+/// Text of the last `[...]` class in `pattern` (escape-aware), or None.
+fn last_char_class(pattern: &str) -> Option<String> {
+    let p: Vec<char> = pattern.chars().collect();
+    let mut last = None;
+    let mut i = 0;
+    while i < p.len() {
+        if p[i] == '\\' {
+            i += 2;
+            continue;
+        }
+        if p[i] == '[' {
+            let mut j = i + 1;
+            if p.get(j) == Some(&'^') {
+                j += 1;
+            }
+            if p.get(j) == Some(&']') {
+                j += 1; // a leading "]" is literal
+            }
+            while j < p.len() && p[j] != ']' {
+                j += if p[j] == '\\' { 2 } else { 1 };
+            }
+            last = Some(p[i..(j + 1).min(p.len())].iter().collect());
+            i = j + 1;
+            continue;
+        }
+        i += 1;
+    }
+    last
+}
+
+/// Lookahead ending `pattern`: a following alphanumeric always blocks, `_`/`-` only when the
+/// pattern's body class admits them.
+fn trailing_guard(pattern: &str) -> String {
+    let seps = last_char_class(pattern).and_then(|class| {
+        let class = Pattern::new(&class, pyre::NONE).ok()?;
+        Some(
+            ["_", "-"]
+                .into_iter()
+                .filter(|c| class.is_full(c))
+                .collect::<String>(),
+        )
+    });
+    match seps {
+        None => r"(?![A-Za-z0-9_-])".into(),
+        Some(seps) => format!("(?![A-Za-z0-9{seps}])"),
+    }
+}
+
+pub fn compile_prefix_matcher(patterns: &[String]) -> Pattern {
+    let body: Vec<String> = patterns
+        .iter()
+        .map(|p| format!("(?:{p}){}", trailing_guard(p)))
+        .collect();
+    Pattern::compile(
+        &format!("(?<![A-Za-z0-9_-])({})", body.join("|")),
+        pyre::NONE,
+    )
+}
+
+/// The prefix matcher for the masking pass, also admitting a key glued to an identifier by `-`/`_`.
+/// Branches are grouped by their literal first character, in first-seen order.
+pub fn compile_prefix_sub_matcher(patterns: &[String]) -> Pattern {
+    let mut by_first: Vec<(char, Vec<String>)> = Vec::new();
+    for pattern in patterns {
+        let Some(first) = pattern.chars().next() else {
+            continue;
+        };
+        let rest = format!(
+            "(?:{}){}",
+            &pattern[first.len_utf8()..],
+            trailing_guard(pattern)
+        );
+        match by_first.iter_mut().find(|(c, _)| *c == first) {
+            Some((_, branches)) => branches.push(rest),
+            None => by_first.push((first, vec![rest])),
+        }
+    }
+    let body: Vec<String> = by_first
+        .iter()
+        .map(|(c, rest)| format!("{}(?:{})", pyre::escape(&c.to_string()), rest.join("|")))
+        .collect();
+    Pattern::compile(&format!("(?<![A-Za-z0-9])({})", body.join("|")), pyre::NONE)
+}
+
+#[cfg(test)]
+mod upstream_matcher_tests {
+    use super::*;
+
+    #[test]
+    fn guards_follow_the_body_class() {
+        assert_eq!(
+            last_char_class(r"ghp_[A-Za-z0-9]{10,}").as_deref(),
+            Some("[A-Za-z0-9]")
+        );
+        assert_eq!(last_char_class(r"a\[b"), None);
+        assert_eq!(last_char_class(r"x[]a]y[^-]"), Some("[^-]".into()));
+        assert_eq!(trailing_guard(r"ghp_[A-Za-z0-9]{10,}"), "(?![A-Za-z0-9])");
+        assert_eq!(
+            trailing_guard(r"fal_[A-Za-z0-9_-]{10,}"),
+            "(?![A-Za-z0-9_-])"
+        );
+        assert_eq!(trailing_guard("AKIA"), "(?![A-Za-z0-9_-])");
+        let patterns = [
+            r"ghp_[A-Za-z0-9]{10,}".to_owned(),
+            r"gho_[A-Za-z0-9]{10,}".to_owned(),
+        ];
+        let scan = compile_prefix_matcher(&patterns);
+        let token = "ghp_abcdefghij";
+        assert_eq!(
+            scan.search(&format!("{token}_x")).unwrap().group(1),
+            Some(token)
+        );
+        assert!(scan.search(&format!("x-{token}")).is_none());
+        let sub = compile_prefix_sub_matcher(&patterns);
+        assert_eq!(
+            sub.search(&format!("x-{token}")).unwrap().group(1),
+            Some(token)
+        );
+        assert!(sub.search(&format!("a{token}")).is_none());
+        assert!(sub.source().starts_with(r"(?<![A-Za-z0-9])(g(?:"));
+    }
 }

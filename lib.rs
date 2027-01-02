@@ -1047,6 +1047,7 @@ pub mod native {
     pub mod failure;
     pub mod inputs;
     pub(crate) mod patterns;
+    pub mod pyre;
     pub mod records;
     pub(crate) fn json_truthy(v: &serde_json::Value) -> bool {
         use serde_json::Value;

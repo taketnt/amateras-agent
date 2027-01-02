@@ -99,3 +99,27 @@ fn unicode_gates() {
     assert!(g.is_match("_x-"));
     assert!(!g.is_match("ax-"));
 }
+
+use crate::native::pyre::pattern;
+pattern!(pub ZHIPU_GATE_RE, r"\.(?<=[0-9a-f]{32}\.)[A-Za-z0-9]{16}");
+pattern!(pub DISCORD_GATE_RE, r"\.(?:(?<=mfa\.)|[A-Za-z0-9_-]{6,7}\.[A-Za-z0-9_-]{27})");
+pattern!(pub TELEGRAM_GATE_RE, r":(?<=\d{8}:)[-A-Za-z0-9_]{30}");
+pattern!(pub URL_BARE_TOKEN_GATE_RE, r#"://[^\s:@/"]{8,}@"#);
+pattern!(pub NETWORK_PATH_GATE_RE, r#"//[^/\s?#@:"]+:[^/\s?#@"]{8,}@"#);
+pattern!(pub PHONE_GATE_RE, r"\+[1-9]\d{6}");
+
+#[test]
+fn shape_gates_open_on_the_required_run() {
+    let hex = "0123456789abcdef".repeat(2);
+    assert!(ZHIPU_GATE_RE.is_search(&format!("{hex}.AbCdEfGh12345678")));
+    assert!(!ZHIPU_GATE_RE.is_search(&format!("{}.AbCdEfGh12345678", &hex[1..])));
+    assert!(DISCORD_GATE_RE.is_search("mfa.x"));
+    assert!(DISCORD_GATE_RE.is_search(&format!("a.abcdef.{}", "b".repeat(27))));
+    assert!(TELEGRAM_GATE_RE.is_search(&format!("12345678:{}", "A".repeat(30))));
+    assert!(!TELEGRAM_GATE_RE.is_search(&format!("1234567:{}", "A".repeat(30))));
+    assert!(URL_BARE_TOKEN_GATE_RE.is_search("https://abcdefgh@host"));
+    assert!(!URL_BARE_TOKEN_GATE_RE.is_search("https://ab:cdefgh@host"));
+    assert!(NETWORK_PATH_GATE_RE.is_search("//user:abcdefgh@host"));
+    assert!(PHONE_GATE_RE.is_search("+1415555"));
+    assert!(!PHONE_GATE_RE.is_search("+0415555"));
+}

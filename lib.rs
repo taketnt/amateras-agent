@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 #[path = "hermes_constants.rs"]
 pub mod amateras_constants;
+#[path = "hermes_scope.rs"]
+pub mod amateras_scope;
 pub mod run_agent;
 pub mod session_keys;
 pub mod session_retention;

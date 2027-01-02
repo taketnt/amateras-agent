@@ -105,6 +105,16 @@ pub trait Handler {
             .ok_or(super::methods_browser::Failure::Unmounted)?
             .browser_manage(a, p)
     }
+    fn profile_editor(
+        &mut self,
+        a: &AuthorityConnection,
+        m: &str,
+        p: &Value,
+    ) -> super::methods_profiles::Reply {
+        self.downstream_mut()
+            .ok_or(super::methods_profiles::Failure::Unmounted)?
+            .profile_editor(a, m, p)
+    }
     fn work_roster(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         self.downstream_mut()
             .ok_or_else(unknown_method)?

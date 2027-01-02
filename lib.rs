@@ -2949,6 +2949,7 @@ pub mod tui_gateway {
     pub mod methods_connectors;
     pub mod methods_connectors_account;
     pub mod methods_plugin_catalog;
+    pub mod methods_profiles;
     pub mod methods_projects;
     pub mod methods_prompt;
     pub mod methods_session_control;

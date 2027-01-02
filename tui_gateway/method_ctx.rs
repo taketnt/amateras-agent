@@ -105,6 +105,15 @@ pub trait Handler {
             .ok_or(super::methods_browser::Failure::Unmounted)?
             .browser_manage(a, p)
     }
+    fn create_profile(
+        &mut self,
+        a: &AuthorityConnection,
+        p: &Value,
+    ) -> super::methods_profiles::CreateReply {
+        self.downstream_mut()
+            .ok_or(super::methods_profiles::CreateFailure::Unmounted)?
+            .create_profile(a, p)
+    }
     fn profile_editor(
         &mut self,
         a: &AuthorityConnection,

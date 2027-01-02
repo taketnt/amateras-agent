@@ -130,6 +130,63 @@ impl ProfileCreateRequest {
     }
 }
 
+/// Additional fields used only by the editor. Keep the local CLI request
+/// independent of the transport and never interpret a target name as a path.
+pub struct CreateOptions {
+    pub request: ProfileCreateRequest,
+    pub soul: Option<String>,
+    pub report: bool,
+}
+
+impl CreateOptions {
+    /// The caller validates the v1 schema before decoding these fields.
+    pub fn from_params(p: &Value) -> Result<Self, &'static str> {
+        let text = |name: &str| p[name].as_str().unwrap_or_default().trim().to_owned();
+        let flag = |name: &str| crate::utils::env::is_truthy_value(&p[name], false);
+        if flag("share_auth") || flag("mirror_credentials") {
+            return Err("credential transfer unavailable");
+        }
+        let name = text("name");
+        let source = text("clone_from");
+        let description = text("description");
+        let model = text("model");
+        let provider = text("provider").to_ascii_lowercase();
+        let all = flag("clone_all");
+        if model.chars().any(char::is_control)
+            || description.contains('\0')
+            || description.len() > 65536
+            || super::profiles::validate_profile_name(&name.to_ascii_lowercase()).is_err()
+        {
+            return Err("invalid profile request");
+        }
+        let request = ProfileCreateRequest {
+            name,
+            clone_config: flag("clone_config") || (!source.is_empty() && !all),
+            clone_from: (!source.is_empty()).then_some(source),
+            clone_all: all,
+            clone_channels: flag("clone_channels"),
+            no_skills: flag("no_skills"),
+            sync_imports: flag("sync_imports"),
+            alias: !flag("no_alias"),
+            description: (!description.is_empty()).then_some(description),
+            model,
+            provider,
+            mcp_servers: Vec::new(),
+            keep_skills: Vec::new(),
+        };
+        request.validate()?;
+        let soul = p["soul"].as_str().filter(|s| !s.trim().is_empty());
+        if soul.is_some_and(|s| s.contains('\0') || s.len() > 4 << 20) {
+            return Err("invalid soul document");
+        }
+        Ok(Self {
+            request,
+            soul: soul.map(str::to_owned),
+            report: flag("report"),
+        })
+    }
+}
+
 pub struct ProfileCreateReceipt(Value);
 
 impl ProfileCreateReceipt {

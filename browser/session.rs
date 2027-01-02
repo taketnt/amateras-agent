@@ -79,6 +79,15 @@ impl Sessions {
             .any(|other| other.launcher_key == s.launcher_key);
         Some((s, unused))
     }
+    /// Capture exact generations before retiring a profile. Never resolve a
+    /// reused task name to its replacement during cleanup.
+    pub fn profile_keys(&self, home: &str) -> Vec<(String, u64)> {
+        self.0
+            .iter()
+            .filter(|((h, _), _)| h == home)
+            .map(|((_, key), s)| (key.clone(), s.generation))
+            .collect()
+    }
     pub fn idle_keys(&self, home: &str, now: f64, timeout: f64) -> Vec<String> {
         self.0
             .iter()

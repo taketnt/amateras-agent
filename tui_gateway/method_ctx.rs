@@ -96,6 +96,15 @@ pub trait Handler {
             .ok_or_else(unknown_method)?
             .approval_replay(a, p, ack)
     }
+    fn browser_manage(
+        &mut self,
+        a: &AuthorityConnection,
+        p: &Value,
+    ) -> super::methods_browser::Reply {
+        self.downstream_mut()
+            .ok_or(super::methods_browser::Failure::Unmounted)?
+            .browser_manage(a, p)
+    }
     fn work_roster(&mut self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         self.downstream_mut()
             .ok_or_else(unknown_method)?

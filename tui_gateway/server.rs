@@ -162,6 +162,21 @@ impl Transport {
         if let Err(e) = self.actor.authorize("session:read", p) {
             return error(id, 4001, &e.reason);
         }
+        if method == "browser.manage" {
+            if let Err(e) = self
+                .actor
+                .authorize(super::methods_browser::capability(p), p)
+            {
+                return error(id, 4001, &e.reason);
+            }
+            return match host.browser_manage(&self.actor, p) {
+                Ok(result) => checked(spec, id, result),
+                Err(e) => {
+                    let (code, reason) = e.public();
+                    error(id, code, reason)
+                }
+            };
+        }
         if let Some(cap) = super::methods_connectors::capability(method) {
             if let Err(e) = self.actor.authorize(cap, p) {
                 return error(id, 4001, &e.reason);

@@ -1,5 +1,22 @@
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
+/// Retire the exact sessions selected by the host. The last holder flag
+/// accounts for shared launchers across profiles and local sidecars.
+pub fn cleanup_profile_browsers(
+    sessions: &mut super::session::Sessions,
+    home: &str,
+    selected: &[(String, u64)],
+    mut retire: impl FnMut(super::session::Session, bool),
+) -> usize {
+    let mut count = 0;
+    for (key, generation) in selected {
+        if let Some((session, last)) = sessions.release(home, key, *generation) {
+            retire(session, last);
+            count += 1;
+        }
+    }
+    count
+}
 pub fn session_expiry_timestamp(info: &Value) -> Option<f64> {
     let v = &info["expires_at"];
     if let Some(n) = v.as_f64() {

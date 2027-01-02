@@ -58,6 +58,14 @@ impl LiveOverrides {
         *slot = (slot.0.checked_add(1)?, value);
         Some(slot.0)
     }
+    /// Configuration only. Status must never resolve a discovery URL or
+    /// start a browser. Environment and config are supplied for this home.
+    pub fn configured<'a>(&'a self, home: &str, env: &'a str, config: &'a str) -> Option<&'a str> {
+        [self.live(home).unwrap_or_default(), env, config]
+            .into_iter()
+            .map(str::trim)
+            .find(|s| !s.is_empty())
+    }
     pub fn generation(&self, home: &str) -> u64 {
         self.0.get(home).map_or(0, |p| p.0)
     }

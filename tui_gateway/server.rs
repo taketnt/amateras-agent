@@ -162,6 +162,15 @@ impl Transport {
         if let Err(e) = self.actor.authorize("session:read", p) {
             return error(id, 4001, &e.reason);
         }
+        if crate::gateway::session_prompt_history::history_method(method) {
+            let reply = self.actor.dispatch(request, |name, params| {
+                host.prompt_history(&self.actor, name, params)
+            });
+            if reply.get("error").is_some() {
+                return reply;
+            }
+            return checked(spec, id, reply["result"].clone());
+        }
         if crate::gateway::session_tui_ops::inspection_method(method) {
             return match host.inspect_session(&self.actor, method, p) {
                 Ok(value) => checked(spec, id, value),

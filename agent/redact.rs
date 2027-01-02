@@ -327,3 +327,55 @@ crate::native::inputs::selectors! {
         ls0t_ls1_crud_jti ["LS0tLS1CRUdJTi"],
     }
 }
+
+/// History suggestions are shared between conversations. Check shapes only:
+/// no vault lookup, no logging preferences and no phone-number masking.
+pub fn carries_credential(text: &str) -> bool {
+    if text.len() > 8 << 20 {
+        return true;
+    }
+    fn suspect(raw: &str) -> bool {
+        if diagnostic(raw) != raw {
+            return true;
+        }
+        // Also cover query parameters not used by the database URL masker.
+        raw.split(['?', '&', ';', '#']).skip(1).any(|field| {
+            let Some((key, value)) = field.split_once('=') else {
+                return false;
+            };
+            if key.len() > 128 || value.trim().is_empty() {
+                return false;
+            }
+            let mut name = String::new();
+            let mut bytes = key.bytes();
+            while let Some(b) = bytes.next() {
+                if b == b'%' {
+                    let Some(h) = bytes.next().and_then(|n| (n as char).to_digit(16)) else {
+                        return false;
+                    };
+                    let Some(l) = bytes.next().and_then(|n| (n as char).to_digit(16)) else {
+                        return false;
+                    };
+                    name.push((h * 16 + l) as u8 as char);
+                } else {
+                    name.push(b as char);
+                }
+            }
+            matches_sensitive_query_params(&name.to_ascii_lowercase())
+        })
+    }
+    if suspect(text) {
+        return true;
+    }
+    let shadow = super::redact_control_split::strip_shadow(text);
+    if shadow != text && suspect(&shadow) {
+        return true;
+    }
+    if shadow.contains(['\n', '\t', '\r']) {
+        // A wrapped token and a label separated from its value by a line
+        // break must be checked both joined and separated by whitespace.
+        let joined = shadow.replace(['\n', '\t', '\r'], "");
+        return suspect(&joined) || suspect(&shadow.replace(['\n', '\t', '\r'], " "));
+    }
+    false
+}

@@ -221,6 +221,9 @@ pub mod persistence {
 }
 pub mod agent {
     pub mod background_review;
+    pub mod model_guidance {
+        pub mod follow_through;
+    }
     pub mod estop;
     pub mod i18n;
     pub mod i18n_languages;
@@ -234,6 +237,7 @@ pub mod agent {
     pub mod moa_loop;
     pub mod moa_trace;
     pub mod oneshot_footprint;
+    pub mod plan_prompt;
     pub mod plugin_live_notes;
     pub mod plugin_stream_hooks;
     pub mod prompt_suggestion;
@@ -815,6 +819,7 @@ pub mod tools {
     pub mod bot_relay;
     pub mod browser_cdp_tool;
     pub mod browser_dialog_tool;
+    pub mod browser_tool_install;
     pub mod browser_use_cli;
     pub mod browser_vault_tool;
     pub mod calls;
@@ -822,6 +827,7 @@ pub mod tools {
     pub mod close_terminal_tool;
     pub mod code_execution_tool;
     pub mod computer_use {
+        pub mod capture_hints;
         pub mod permissions;
     }
     pub mod cronjob_tools;
@@ -1846,6 +1852,7 @@ pub mod hermes_cli {
     pub mod debug_redaction;
     pub mod debug_summary;
     pub mod moa_config;
+    pub mod relay_plugin_cutover;
     pub mod secret_snapshot;
     pub mod subcommands {
         pub mod _registry;
@@ -2787,6 +2794,8 @@ pub mod providers {
     pub mod plugin_reload;
     pub use __init__::*;
 }
+#[path = "hermes_state_common.rs"]
+pub mod amateras_state_common;
 #[path = "hermes_state_loop_guard.rs"]
 pub mod amateras_state_loop_guard;
 pub mod storage_errors;

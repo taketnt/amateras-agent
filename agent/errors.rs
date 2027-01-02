@@ -37,3 +37,24 @@ crate::native::failure::named! {
     @ MoAPresetNotFoundError: ["ValueError", "Exception"],
     @ InvalidProviderResponseError: ["RuntimeError", "Exception"],
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::native::failure::NamedFailure;
+
+    #[test]
+    fn classes_keep_their_python_bases() {
+        assert!(EmptyStreamError::KIND.is_a("RuntimeError"));
+        assert!(RedirectRefusedError::KIND.is_a("Exception"));
+        assert!(!RedirectRefusedError::KIND.is_a("RuntimeError"));
+        assert!(MoAPresetNotFoundError::KIND.is_a("ValueError"));
+        assert!(InvalidProviderResponseError::KIND.is_a("RuntimeError"));
+        let err = InvalidProviderResponseError {
+            message: "no choices".into(),
+            provider_error: Some(serde_json::json!({"code": 1})),
+        };
+        assert_eq!(err.to_string(), "no choices");
+        assert_eq!(EmptyStreamError("closed".into()).to_string(), "closed");
+    }
+}

@@ -1,5 +1,5 @@
 pub fn format_url_host(host: &str) -> String {
-    let host = host.trim();
+    let host = host.trim_matches(crate::utils::text::whitespace);
     let inner = host
         .strip_prefix('[')
         .and_then(|s| s.strip_suffix(']'))
@@ -23,5 +23,8 @@ mod tests {
         assert_eq!(format_url_host(" [::1] "), "[::1]");
         assert_eq!(format_url_host(" localhost "), "localhost");
         assert_eq!(format_url_host("[name]"), "[name]");
+        // Python's strip also removes the information separators.
+        assert_eq!(format_url_host("\x1c::1\x1f"), "[::1]");
+        assert_eq!(format_url_host("[a:b"), "[[a:b]");
     }
 }

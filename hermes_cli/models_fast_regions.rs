@@ -9,31 +9,9 @@ const EU_FAST: &[&str] = &[
     "gpt-6-luna",
 ];
 
-pub fn openai_fast_region_allows(
-    base_url: Option<&str>,
-    model_id: Option<&str>,
-    tier: Option<&str>,
-) -> bool {
-    match base_url_hostname(base_url.unwrap_or_default()).as_str() {
-        "us.api.openai.com" => true,
-        "eu.api.openai.com" => {
-            let model = model_id
-                .unwrap_or_default()
-                .trim_matches(super::input_sanitize::whitespace)
-                .to_ascii_lowercase();
-            let base = model
-                .strip_suffix("-900k")
-                .unwrap_or(&model)
-                .trim_end_matches(super::input_sanitize::whitespace);
-            let bare = base.split_once('/').map_or(base, |(_, id)| id);
-            let id = bare.split(':').next().unwrap_or_default();
-            EU_FAST.contains(&id)
-                && !(tier == Some("ultrafast") && matches!(id, "gpt-6.2-astra" | "gpt-6.2-sol"))
-        }
-        _ => false,
-    }
-}
-
+/// `provider: openai` runs as `custom` at OpenAI's own host, so only the tier gate sees it as
+/// the direct API. The static aliases `normalize_provider` maps to `custom` are `local`,
+/// `ollama` and `vllm`; plugin catalog aliases never target a built-in slug.
 pub fn openai_tier_route<'a>(
     model_id: Option<&str>,
     provider: Option<&'a str>,
@@ -43,7 +21,7 @@ pub fn openai_tier_route<'a>(
     let normalized = provider
         .unwrap_or_default()
         .trim_matches(super::input_sanitize::whitespace)
-        .to_ascii_lowercase();
+        .to_lowercase();
     let direct = matches!(normalized.as_str(), "custom" | "local" | "ollama" | "vllm")
         && base_url_host_matches(base_url.unwrap_or_default(), "api.openai.com");
     let regional = openai_fast_region_allows(base_url, model_id, tier);
@@ -57,9 +35,57 @@ pub fn openai_tier_route<'a>(
     )
 }
 
+pub fn openai_fast_region_allows(
+    base_url: Option<&str>,
+    model_id: Option<&str>,
+    tier: Option<&str>,
+) -> bool {
+    match base_url_hostname(base_url.unwrap_or_default()).as_str() {
+        "us.api.openai.com" => true,
+        "eu.api.openai.com" => {
+            let model = model_id
+                .unwrap_or_default()
+                .trim_matches(super::input_sanitize::whitespace)
+                .to_lowercase();
+            let base = model
+                .strip_suffix("-900k")
+                .unwrap_or(&model)
+                .trim_end_matches(super::input_sanitize::whitespace);
+            let bare = base.split_once('/').map_or(base, |(_, id)| id);
+            let id = bare.split(':').next().unwrap_or_default();
+            EU_FAST.contains(&id)
+                && !(tier == Some("ultrafast") && matches!(id, "gpt-6.2-astra" | "gpt-6.2-sol"))
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unicode_case_folds_like_python_lower() {
+        let eu = Some("https://eu.api.openai.com");
+        // U+212A KELVIN SIGN lowercases to "k", so the -900K alias is stripped as upstream does.
+        assert!(openai_fast_region_allows(
+            eu,
+            Some("GPT-6-LUNA-900\u{212A}"),
+            None
+        ));
+        let direct = Some("https://api.openai.com/v1");
+        assert_eq!(
+            openai_tier_route(None, Some("VLLM"), direct, None),
+            (Some("openai-api"), direct)
+        );
+        // Unmapped aliases (the managed llama.cpp runtime) and plain `openai` keep their identity.
+        for provider in ["llamacpp", "llama.cpp", "openai"] {
+            assert_eq!(
+                openai_tier_route(None, Some(provider), direct, None).0,
+                Some(provider)
+            );
+        }
+    }
 
     #[test]
     fn regional_model_variants_and_host_boundaries() {

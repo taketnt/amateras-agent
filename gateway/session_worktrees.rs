@@ -61,3 +61,42 @@ crate::native::inputs::required! {
         path,
     }
 }
+
+/// Resolve the live branch on every request, without spawning git. The
+/// physical tip and the allowed repository roots are pinned by the caller.
+pub fn inspected_worktrees(
+    db: &rusqlite::Connection,
+    tip: &str,
+    roots: &[std::path::PathBuf],
+) -> SessionResult<Value> {
+    use crate::{
+        agent::session_worktrees::{inspected_checkout, MAX_ENTRIES},
+        persistence::sqlite::conversation::_store::sessions::get_session_model_config_value,
+    };
+    let raw = get_session_model_config_value(db, tip, WORKTREES_MODEL_CONFIG_KEY, Value::Null)
+        .map_err(unavailable)?;
+    let mut seen = std::collections::HashSet::new();
+    let mut rows = Vec::new();
+    for entry in stored_entries(&raw).into_iter().take(MAX_ENTRIES) {
+        let path = Path::new(entry["path"].as_str().unwrap_or_default());
+        let Some((branch, repo)) = inspected_checkout(path, roots) else {
+            continue;
+        };
+        let field = |key: &str| {
+            entry[key]
+                .as_str()
+                .filter(|s| !s.trim().is_empty() && !s.contains('\0'))
+        };
+        let sub = field("subagent_id");
+        if !seen.insert((path.to_owned(), sub.map(str::to_owned))) {
+            continue;
+        }
+        let goal = field("goal").map(|s| {
+            s.chars()
+                .take(crate::agent::session_worktrees::GOAL_CHARS)
+                .collect::<String>()
+        });
+        rows.push(json!({"path":path,"repo":repo,"branch":branch,"subagent_id":sub,"goal":goal}));
+    }
+    Ok(json!({"worktrees":rows}))
+}

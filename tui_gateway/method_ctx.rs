@@ -105,6 +105,11 @@ pub trait Handler {
             .ok_or(super::methods_browser::Failure::Unmounted)?
             .browser_manage(a, p)
     }
+    fn inspect_session(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        self.downstream()
+            .ok_or_else(unknown_method)?
+            .inspect_session(a, m, p)
+    }
     /// A preview is not a subscription and needs its own ownership check.
     fn stored_transcript(&self, a: &AuthorityConnection, p: &Value) -> ControlResult {
         self.downstream()
@@ -1478,5 +1483,29 @@ impl<H: Handler> Handler for WithSessionTools<'_, H> {
             self.tools
                 .show(a, p, || self.host.owner(a, &self.tools.scope.session)),
         )
+    }
+}
+
+/// Mount the read-only session operations without granting generic RPC access.
+pub struct WithInspection<'a, H, O> {
+    pub host: &'a mut H,
+    pub owner: &'a O,
+    pub db: &'a rusqlite::Connection,
+}
+impl<H: Handler, O: crate::gateway::session_tui_ops::InspectionHost> Handler
+    for WithInspection<'_, H, O>
+{
+    mounted!(host);
+    fn inspect_session(&self, a: &AuthorityConnection, m: &str, p: &Value) -> ControlResult {
+        let sid = crate::gateway::session_controls::text(&p["session_id"])?;
+        if m != "session.worktrees" && !self.host.owns(a, sid) {
+            return Err(denied());
+        }
+        let result =
+            crate::gateway::session_tui_ops::inspect_session(self.db, self.owner, a, m, p)?;
+        if m != "session.worktrees" && !self.host.owns(a, sid) {
+            return Err(denied());
+        }
+        Ok(result)
     }
 }

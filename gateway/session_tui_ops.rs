@@ -190,3 +190,205 @@ crate::native::inputs::fields! {
         undo_since,
     }
 }
+
+use super::{
+    session_stored_reads::{ReadBinding, TranscriptHost},
+    session_transcript_rows::display_row,
+    session_usage::{inspection_stats, UsageReading},
+    session_worktrees::inspected_worktrees,
+};
+use crate::{
+    hermes_cli::{
+        session_export::{
+            default_save_filename, export_timings, normalize_save_format, render_session_for_save,
+        },
+        session_export_html::generate_html_export,
+        session_export_md::redact_session_data,
+    },
+    persistence::sqlite::conversation::_store::{
+        messages::display_read_fits,
+        model_config::compression_tip_on,
+        sessions::get_session,
+        sql_common::{in_one_read, resume_lineage_ids},
+        stored_reads::display_generations,
+    },
+    tui_gateway::contracts::registry::v1,
+};
+
+pub fn inspection_method(method: &str) -> bool {
+    matches!(
+        method,
+        "session.stats" | "session.account_usage" | "session.export" | "session.worktrees"
+    )
+}
+
+/// The binding's generation covers all public readings and allowed roots.
+/// Providers are never contacted by these handlers.
+pub trait InspectionHost: TranscriptHost {
+    fn usage(&self, _: &ReadBinding) -> ControlResult<UsageReading> {
+        Ok(UsageReading::default())
+    }
+    fn account_lines(&self, _: &ReadBinding) -> ControlResult<Vec<String>> {
+        Ok(vec![])
+    }
+    fn checkout_roots(&self, _: &ReadBinding) -> Vec<std::path::PathBuf> {
+        vec![]
+    }
+    fn allow_export(&self, _: &ReadBinding, _redact: bool) -> bool {
+        false
+    }
+    fn redact(&self, _: &ReadBinding, _text: &str) -> Option<String> {
+        None
+    }
+}
+
+fn storage<E>(_: E) -> AuthorityRefusal {
+    AuthorityRefusal::new("storage_unavailable")
+}
+fn too_large() -> AuthorityRefusal {
+    AuthorityRefusal::new("export_too_large")
+}
+
+fn render_export(
+    db: &Connection,
+    owner: &impl InspectionHost,
+    b: &ReadBinding,
+    p: &Value,
+    row: &Value,
+) -> ControlResult {
+    let format =
+        normalize_save_format(p["format"].as_str().unwrap_or("json")).map_err(|_| invalid())?;
+    let redact = p["redact"] == true;
+    if !owner.allow_export(b, redact) {
+        return Err(denied());
+    }
+    let ids = resume_lineage_ids(db, &b.target).map_err(storage)?;
+    if ids.iter().any(|id| !owner.readable(db, b, id)) {
+        return Err(denied());
+    }
+    if !display_read_fits(db, &ids, 16384, 32 * 1024 * 1024).map_err(storage)? {
+        return Err(too_large());
+    }
+    let mut messages = Vec::new();
+    for (raw, _) in display_generations(db, &ids).map_err(storage)? {
+        let id = raw["_row_id"].clone();
+        let Some(mut msg) = display_row(raw, false) else {
+            continue;
+        };
+        if msg["role"] == "system" {
+            continue;
+        }
+        msg["content"] = msg["text"].take();
+        msg.as_object_mut().expect("display row").remove("text");
+        msg["id"] = id;
+        messages.push(msg);
+    }
+    let mut snapshot = json!({"id":b.target,"messages":messages,"message_count":messages.len(),"timings":export_timings(&messages)});
+    for key in ["title", "source", "model"] {
+        if let Some(s) = row[key].as_str() {
+            snapshot[key] = json!(s);
+        }
+    }
+    for key in ["started_at", "ended_at"] {
+        if row[key].is_number() {
+            snapshot[key] = row[key].clone();
+        }
+    }
+    if redact {
+        snapshot = redact_session_data(&snapshot, &|s| owner.redact(b, s))
+            .map_err(|_| AuthorityRefusal::new("redaction_failed"))?;
+    }
+    let content =
+        render_session_for_save(&snapshot, format, |value| Ok(generate_html_export(value)))
+            .map_err(storage)?;
+    if content.len() > SESSION_DIFF_BYTES {
+        return Err(too_large());
+    }
+    let id = snapshot["id"].as_str().unwrap_or("session");
+    let filename =
+        default_save_filename(&id.chars().take(48).collect::<String>(), format).map_err(storage)?;
+    let reply = json!({"filename":filename,"content":content,"format":format});
+    if reply.to_string().len() > crate::tui_gateway::transport::MAX_FRAME - 4096 {
+        return Err(too_large());
+    }
+    Ok(reply)
+}
+
+fn inspect_snapshot(
+    db: &Connection,
+    owner: &impl InspectionHost,
+    b: &ReadBinding,
+    m: &str,
+    p: &Value,
+) -> ControlResult {
+    if !owner.readable(db, b, &b.target) {
+        return Err(denied());
+    }
+    if m == "session.worktrees" {
+        let tip = compression_tip_on(db, &b.target).map_err(storage)?;
+        if !owner.readable(db, b, &tip) {
+            return Err(denied());
+        }
+        return inspected_worktrees(db, &tip, &owner.checkout_roots(b));
+    }
+    let row = get_session(db, &b.target)
+        .map_err(storage)?
+        .ok_or_else(|| AuthorityRefusal::new("not_found"))?;
+    match m {
+        "session.export" => render_export(db, owner, b, p, &row),
+        "session.stats" => Ok(inspection_stats(&row, &owner.usage(b)?)),
+        "session.account_usage" => {
+            let lines = owner.account_lines(b)?;
+            if lines.len() > 128
+                || lines
+                    .iter()
+                    .any(|s| s.len() > 4096 || s.chars().any(char::is_control))
+            {
+                return Err(AuthorityRefusal::new("invalid_result"));
+            }
+            Ok(json!({"lines":lines}))
+        }
+        _ => Err(invalid()),
+    }
+}
+
+/// Stored worktrees can be inspected before a viewer subscribes. The other
+/// reads retain the subscription requirement of the session dispatcher.
+pub fn inspect_session(
+    db: &Connection,
+    owner: &impl InspectionHost,
+    a: &AuthorityConnection,
+    m: &str,
+    p: &Value,
+) -> ControlResult {
+    if !inspection_method(m) {
+        return Err(invalid());
+    }
+    let spec = v1(m).ok_or_else(invalid)?;
+    spec.check_input(p).map_err(|_| invalid())?;
+    a.authorize("session:read", p)?;
+    let sid = if m == "session.worktrees" {
+        super::session_controls::text(&p["session_id"])?
+    } else {
+        a.session(p, "session:read")?
+    };
+    if m == "session.export" {
+        normalize_save_format(p["format"].as_str().unwrap_or("json")).map_err(|_| invalid())?;
+    }
+    let b = owner.resolve_read(a, sid, None)?;
+    if b.logical != sid
+        || b.subject != a.subject()
+        || b.profile != a.profile()
+        || b.target.trim().is_empty()
+    {
+        return Err(denied());
+    }
+    let result =
+        in_one_read(db, |db| Ok(inspect_snapshot(db, owner, &b, m, p))).map_err(storage)??;
+    if owner.resolve_read(a, sid, None)? != b {
+        return Err(denied());
+    }
+    spec.check_output(&result)
+        .map_err(|_| AuthorityRefusal::new("invalid_result"))?;
+    Ok(result)
+}

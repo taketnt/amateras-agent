@@ -8,3 +8,19 @@ pub fn profile_from_session_key(key: &str) -> Option<&str> {
         profile_from_session_key_namespace(ns)
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn namespace_slot_of_an_agent_key() {
+        assert_eq!(profile_from_session_key(""), None);
+        assert_eq!(profile_from_session_key("agent"), None);
+        assert_eq!(profile_from_session_key("other:main:x"), None);
+        assert_eq!(profile_from_session_key("agent::x"), Some("default"));
+        assert_eq!(profile_from_session_key("agent:main:x"), Some("default"));
+        assert_eq!(profile_from_session_key("agent:main~:x"), Some("main"));
+        assert_eq!(profile_from_session_key("agent:work"), Some("work"));
+    }
+}

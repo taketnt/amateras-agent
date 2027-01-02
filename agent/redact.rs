@@ -2,7 +2,7 @@
 use super::{
     redact_vault_values::Vault,
     redaction::{
-        exact_stream::ExactValueStreamScrubber, field_dumps::redact_labelled_fields,
+        exact_stream::ExactValueStreamScrubber, field_dumps::redact_labelled_fields_strict,
         prefix_matcher::mask_prefixes,
     },
 };
@@ -46,7 +46,7 @@ pub fn diagnostic(text: &str) -> String {
         return UNVERIFIED.into();
     }
     let text = super::redact_partial_keys::mask(text);
-    let Ok(text) = redact_labelled_fields(&text) else {
+    let Ok(text) = redact_labelled_fields_strict(&text) else {
         return UNVERIFIED.into();
     };
     let mut result = String::new();

@@ -63,7 +63,7 @@ pub fn redact_record(
     let plain = exact.redact_exact_values(text)?;
     as_read_checked(&plain, &|s| {
         let exact_text = exact.redact_exact_values(s)?;
-        let fields = super::field_dumps::redact_labelled_fields(&exact_text)?;
+        let fields = super::field_dumps::redact_labelled_fields_strict(&exact_text)?;
         super::prefix_matcher::mask_prefixes(&fields, prefixes)
     })
 }

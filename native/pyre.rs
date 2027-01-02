@@ -178,6 +178,11 @@ pub fn translate(pattern: &str, flags: Flags) -> String {
                 out.push(']');
                 i = j + 1;
             }
+            '(' if chars.get(i + 1) == Some(&'?') && group_head(&chars[i..]).is_some() => {
+                let (len, text) = group_head(&chars[i..]).unwrap_or_default();
+                out.push_str(&text);
+                i += len;
+            }
             '(' if chars.get(i + 1) == Some(&'?') && chars.get(i + 2) == Some(&'#') => {
                 // A comment group: Python skips it, the Rust parser rejects it.
                 let mut j = i + 3;
@@ -214,6 +219,45 @@ pub fn translate(pattern: &str, flags: Flags) -> String {
         }
     }
     out
+}
+
+/// A group opening whose names and flag letters are copied as written, not rewritten as pattern
+/// text: `(?P<name>`, `(?P=name)`, inline flags (`(?i)`, `(?m:`), and `(?(name)` (which
+/// fancy-regex spells `(?(<name>)`). Returns its length in `chars` and its translation.
+fn group_head(chars: &[char]) -> Option<(usize, String)> {
+    let text: String = chars.iter().take(64).collect();
+    let name_end = |from: usize, close: char| {
+        let rest = &text[from..];
+        let end = rest.find(close)?;
+        let name = &rest[..end];
+        (!name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_'))
+            .then_some(from + end + close.len_utf8())
+    };
+    if text.starts_with("(?P<") {
+        let end = name_end(4, '>')?;
+        return Some((text[..end].chars().count(), text[..end].to_owned()));
+    }
+    if text.starts_with("(?P=") {
+        let end = name_end(4, ')')?;
+        return Some((text[..end].chars().count(), text[..end].to_owned()));
+    }
+    if text.starts_with("(?(") {
+        let end = name_end(3, ')')?;
+        let name = &text[3..end - 1];
+        let head = if name.chars().all(|c| c.is_ascii_digit()) {
+            text[..end].to_owned()
+        } else {
+            format!("(?(<{name}>)")
+        };
+        return Some((text[..end].chars().count(), head));
+    }
+    let flags: String = text[2..]
+        .chars()
+        .take_while(|c| "aiLmsux-".contains(*c))
+        .collect();
+    let after = text[2 + flags.len()..].chars().next()?;
+    (!flags.is_empty() && matches!(after, ':' | ')'))
+        .then(|| (3 + flags.len(), text[..3 + flags.len()].to_owned()))
 }
 
 fn prefix(flags: Flags) -> String {
@@ -325,6 +369,12 @@ impl Pattern {
         expect(self.anchored.captures(text), &self.source).map(|caps| Match { caps, text })
     }
 
+    /// `pattern.match(text, pos)`: a match that starts exactly at `pos`. The leftmost match from
+    /// `pos` starts there whenever one can, so it is the one Python finds.
+    pub fn match_at<'t>(&self, text: &'t str, pos: usize) -> Option<Match<'t>> {
+        self.search_from(text, pos).filter(|m| m.start() == pos)
+    }
+
     /// `pattern.fullmatch(text)`.
     pub fn fullmatch<'t>(&self, text: &'t str) -> Option<Match<'t>> {
         expect(self.full.captures(text), &self.source).map(|caps| Match { caps, text })
@@ -399,6 +449,54 @@ impl Pattern {
     pub fn sub_literal<'t>(&self, text: &'t str, replacement: &str) -> Cow<'t, str> {
         self.sub(text, |_| replacement.to_owned())
     }
+}
+
+/// Python's `str.casefold` wherever its result can equal or end in ASCII text: the characters whose full
+/// case folding is ASCII (`ß`, `ẞ`, `ſ`, the Kelvin sign and the Latin ligatures) fold as Python folds
+/// them, and every other character is lowercased.
+pub fn casefold(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            'ß' | 'ẞ' => out.push_str("ss"),
+            'ſ' => out.push('s'),
+            '\u{fb00}' => out.push_str("ff"),
+            '\u{fb01}' => out.push_str("fi"),
+            '\u{fb02}' => out.push_str("fl"),
+            '\u{fb03}' => out.push_str("ffi"),
+            '\u{fb04}' => out.push_str("ffl"),
+            '\u{fb05}' | '\u{fb06}' => out.push_str("st"),
+            c => out.extend(c.to_lowercase()),
+        }
+    }
+    out
+}
+
+/// Python's `str.splitlines(keepends)`: breaks at `\n`, `\r`, `\r\n`, `\v`, `\f`, `\x1c`-`\x1e`,
+/// `\x85`, U+2028 and U+2029; no empty piece after a final break.
+pub fn splitlines(text: &str, keepends: bool) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut iter = text.char_indices().peekable();
+    while let Some((i, c)) = iter.next() {
+        if !matches!(
+            c,
+            '\n' | '\r' | '\x0b' | '\x0c' | '\x1c'..='\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}'
+        ) {
+            continue;
+        }
+        let mut end = i + c.len_utf8();
+        if c == '\r' && iter.peek().is_some_and(|(_, n)| *n == '\n') {
+            iter.next();
+            end += 1;
+        }
+        out.push(&text[start..if keepends { end } else { i }]);
+        start = end;
+    }
+    if start < text.len() {
+        out.push(&text[start..]);
+    }
+    out
 }
 
 /// `re.escape`: every character outside `[A-Za-z0-9_]` escaped.
@@ -476,10 +574,23 @@ mod tests {
         );
         assert_eq!(p.finditer("ax").len(), 3);
         assert_eq!(escape("a.b-c é"), r"a\.b\-c\ é");
+        assert_eq!(
+            splitlines("a\r\nb\x0bc\u{2028}", true),
+            ["a\r\n", "b\x0b", "c\u{2028}"]
+        );
+        assert_eq!(splitlines("a\n\nb", false), ["a", "", "b"]);
+        assert_eq!(
+            casefold("PAẞ ſecret \u{fb06}ORE Kelvin\u{212a}"),
+            "pass secret store kelvink"
+        );
         let m = Pattern::compile(r"(a)(b)?", NONE).search("xa").unwrap();
         assert_eq!(m.groups(), vec![Some("a"), None]);
         assert_eq!((m.start(), m.string()), (1, "xa"));
         assert!(Pattern::compile(r"b", NONE).matches("ab").is_none());
         assert!(Pattern::compile(r"sk-[a-z](?:\.?[a-z]){2,}+", NONE).is_full("sk-abc"));
+        // Group names, inline flags and named conditionals are not pattern text.
+        let cond = Pattern::compile(r"(?P<sig>x)?(?(sig)y|z)(?P=sig)?", I);
+        assert!(cond.is_full("xyx") && cond.is_full("z") && !cond.is_full("xz"));
+        assert!(Pattern::compile(r"(?m:^)a(?i:B)", NONE).is_full("ab"));
     }
 }

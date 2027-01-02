@@ -32,7 +32,7 @@ pub fn merge_voice_windows(windows: &[&str]) -> String {
     let mut transcript = Vec::new();
     let mut previous = 0;
     for window in windows {
-        let next = lines(window.trim());
+        let next = lines(window.trim_matches(crate::utils::text::whitespace));
         let overlap = (2..=previous.min(next.len()))
             .rev()
             .find(|&n| transcript[transcript.len() - n..] == next[..n])
@@ -46,7 +46,9 @@ pub fn merge_voice_windows(windows: &[&str]) -> String {
         .rev()
         .nth(VOICE_CONTEXT_LIMIT - 1)
         .map_or(0, |(i, _)| i);
-    text[start..].trim().to_owned()
+    text[start..]
+        .trim_matches(crate::utils::text::whitespace)
+        .to_owned()
 }
 
 pub fn without_voice_transcript(message: &Value) -> Value {
@@ -123,4 +125,41 @@ pub fn user_row_content(
     }
     kept.reverse();
     format!("{text}\n{HEAD}{}\n]", kept.join("\n")).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn windows_merge_on_two_repeated_lines() {
+        assert_eq!(merge_voice_windows(&["a\nb\nc", "b\nc\nd"]), "a\nb\nc\nd");
+        // One repeated line is not an overlap.
+        assert_eq!(merge_voice_windows(&["yes", "yes\nno"]), "yes\nyes\nno");
+        assert_eq!(
+            merge_voice_windows(&["\x1ca\nb\x1f", " b\r\nc "]),
+            "a\nb\nb\nc"
+        );
+        let long = "x".repeat(VOICE_CONTEXT_LIMIT + 5);
+        assert_eq!(merge_voice_windows(&[&long]).len(), VOICE_CONTEXT_LIMIT);
+        let row = json!({"display_metadata": {VOICE_TRANSCRIPT_METADATA_KEY: "hi", "to": 1}});
+        assert_eq!(
+            without_voice_transcript(&row),
+            json!({"display_metadata": {"to": 1}})
+        );
+        assert_eq!(without_voice_transcript(&json!("x")), json!("x"));
+        let merged = merged_batch_display_metadata(&[
+            json!({"to": 1, VOICE_TRANSCRIPT_METADATA_KEY: "a\nb"}),
+            json!({"to": 1, VOICE_TRANSCRIPT_METADATA_KEY: "c"}),
+        ]);
+        assert_eq!(
+            merged,
+            Some(json!({"to": 1, VOICE_TRANSCRIPT_METADATA_KEY: "a\nb\nc"}))
+        );
+        assert_eq!(
+            merged_batch_display_metadata(&[json!({"to": 1}), json!({"to": 2})]),
+            None
+        );
+    }
 }

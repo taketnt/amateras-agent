@@ -42,3 +42,29 @@ impl<T, E, F: Fn() -> Result<T, E>> LazySingleton<T, F> {
         self.slot.reset()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn first_success_wins_and_failures_retry() {
+        let slot = SingletonSlot::default();
+        assert!(slot.peek().is_none());
+        assert!(slot.get(|| Err::<u8, _>("down")).is_err());
+        assert!(slot.peek().is_none());
+        assert_eq!(*slot.get(|| Ok::<_, ()>(1)).unwrap(), 1);
+        assert_eq!(*slot.get(|| Ok::<_, ()>(2)).unwrap(), 1);
+        slot.reset();
+        assert_eq!(*slot.get(|| Ok::<_, ()>(3)).unwrap(), 3);
+        let calls = Cell::new(0);
+        let lazy = lazy_singleton(|| {
+            calls.set(calls.get() + 1);
+            Ok::<_, ()>(calls.get())
+        });
+        assert_eq!((*lazy.get().unwrap(), *lazy.get().unwrap()), (1, 1));
+        lazy.reset();
+        assert_eq!(*lazy.get().unwrap(), 2);
+    }
+}

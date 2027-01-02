@@ -18,7 +18,7 @@ pub fn text_of(content: &Value) -> String {
 }
 fn render_row(row: &Value) -> String {
     let content = text_of(&row["content"]);
-    let s = content.trim();
+    let s = content.trim_matches(crate::utils::text::whitespace);
     match row["role"].as_str() {
         Some("user") if !s.is_empty() => format!("[USER]\n{s}"),
         Some("assistant") => {
@@ -26,15 +26,17 @@ fn render_row(row: &Value) -> String {
             if !s.is_empty() {
                 lines.push(format!("[ASSISTANT]\n{s}"))
             }
+            // Every dict call counts; only its truthy names are listed.
             let calls = row["tool_calls"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|c| c["function"]["name"].as_str())
-                .filter(|n| !n.is_empty())
+                .filter(|c| c.is_object())
+                .map(|c| c["function"]["name"].as_str().unwrap_or_default())
                 .collect::<Vec<_>>();
             if !calls.is_empty() {
-                lines.push(format!("[ASSISTANT called tools: {}]", calls.join(", ")))
+                let names: Vec<_> = calls.into_iter().filter(|n| !n.is_empty()).collect();
+                lines.push(format!("[ASSISTANT called tools: {}]", names.join(", ")))
             }
             lines.join("\n")
         }
@@ -80,5 +82,31 @@ crate::native::inputs::fields! {
 crate::native::inputs::normalized! {
     Msg {
         content_strip ["content"] trim false false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn prior_rows_render_newest_last() {
+        let rows = [
+            json!({"role": "system", "content": "prompt"}),
+            json!({"role": "user", "content": "\x1chi\x1f"}),
+            json!({"role": "assistant", "content": [{"text": "ok"}, "more"], "tool_calls": [{"function": {"name": ""}}]}),
+            json!({"role": "tool", "content": "r".repeat(401)}),
+            json!({"role": "user", "content": "current"}),
+        ];
+        let seed = render_history_seed(&rows);
+        assert!(seed.starts_with(HEADER));
+        assert!(seed.contains("[USER]\nhi\n\n[ASSISTANT]\nok\nmore\n[ASSISTANT called tools: ]"));
+        assert!(seed.ends_with(&format!("[TOOL RESULT]\n{} …", "r".repeat(400))));
+        assert!(!seed.contains("current") && !seed.contains("prompt"));
+        assert_eq!(
+            render_history_seed(&[json!({"role": "user", "content": "only"})]),
+            ""
+        );
     }
 }

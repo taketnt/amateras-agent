@@ -33,8 +33,12 @@ pub fn record_start_refusal(home: &Path, reason_code: &str, detail: &str) {
 }
 
 fn parse(text: &str, asked_at: f64, current: f64) -> Option<StartRefusal> {
-    let record: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
-    let at = record["at"].as_f64()?;
+    let record: Value = serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(text)).ok()?;
+    // Python's bool is an int: `true` reads as 1.
+    let at = match &record["at"] {
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        other => other.as_f64()?,
+    };
     if !(asked_at..=current).contains(&at) {
         return None;
     }
@@ -77,5 +81,15 @@ mod tests {
         assert!(parse(record, 3.0, 4.9).is_none());
         assert!(parse("{}", 0.0, 6.0).is_none());
         assert!(parse("bad", 0.0, 6.0).is_none());
+        // utf-8-sig removes one BOM, and a bool `at` is the int 1.
+        assert!(parse(&format!("\u{feff}{record}"), 0.0, 6.0).is_none());
+        let flag = "{\"at\":true,\"reason_code\":\"r\",\"detail\":\"d\"}";
+        assert!(parse(flag, 0.5, 6.0).is_some() && parse(flag, 1.5, 6.0).is_none());
+        assert!(parse(
+            "{\"at\":NaN,\"reason_code\":\"r\",\"detail\":\"d\"}",
+            0.0,
+            6.0
+        )
+        .is_none());
     }
 }
